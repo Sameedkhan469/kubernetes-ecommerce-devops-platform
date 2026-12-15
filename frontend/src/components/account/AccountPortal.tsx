@@ -131,9 +131,12 @@ export function AccountPortal({
   onContinueShopping,
   onToast,
 }: Props) {
-  const [page, setPage] = useState<AccountPage>(initialPage)
   const [users, setUsers] = useState<Customer[]>(() => readStorage(USERS_KEY, []))
   const [user, setUser] = useState<Customer | null>(() => readStorage(SESSION_KEY, null))
+  const [page, setPage] = useState<AccountPage>(() => {
+    const existingSession = readStorage<Customer | null>(SESSION_KEY, null)
+    return existingSession && initialPage === 'login' ? 'dashboard' : initialPage
+  })
   const [addresses, setAddresses] = useState<Address[]>(() => readStorage(ADDRESSES_KEY, []))
   const [orders, setOrders] = useState<DemoOrder[]>(() => readStorage(ORDERS_KEY, []))
   const [redirectToCheckout, setRedirectToCheckout] = useState(initialPage === 'checkout')
