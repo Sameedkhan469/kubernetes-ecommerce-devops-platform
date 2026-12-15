@@ -91,17 +91,17 @@ for (const route of serviceRoutes) {
     createProxyMiddleware({
       target: route.target,
       changeOrigin: true,
-      pathRewrite: (path) => route.rewritePrefix + path.slice(route.prefix.length),
+      pathRewrite: (_path, req) => route.rewritePrefix + req.originalUrl.slice(route.prefix.length),
       on: {
         error: (_error, _req, res) => {
-          if ('headersSent' in res && res.headersSent) return
-          if ('status' in res && typeof res.status === 'function') {
-            res.status(503).json({
-              error: 'Downstream service unavailable',
-              service: route.prefix,
-              message: 'The requested service is not running or cannot be reached.',
-            })
-          }
+          console.error(`[api-gateway] upstream error for ${route.prefix}`)
+          if (!('writeHead' in res) || res.headersSent) return
+          res.writeHead(503, { 'Content-Type': 'application/json' })
+          res.end(JSON.stringify({
+            error: 'Downstream service unavailable',
+            service: route.prefix,
+            message: 'The requested service is not running or cannot be reached.',
+          }))
         },
       },
     }),
