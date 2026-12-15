@@ -62,6 +62,7 @@ function App() {
   const [fullCartOpen, setFullCartOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [selected, setSelected] = useState<Product | null>(null)
+  const [selectedQty, setSelectedQty] = useState(1)
   const [toast, setToast] = useState('')
 
   const cartItems = useMemo(
@@ -87,8 +88,16 @@ function App() {
     window.setTimeout(() => setToast(''), 2400)
   }
 
-  function addToCart(product: Product) {
-    setCart((current) => ({ ...current, [product.id]: Math.min(10, (current[product.id] || 0) + 1) }))
+  function openProduct(product: Product) {
+    setSelectedQty(1)
+    setSelected(product)
+  }
+
+  function addToCart(product: Product, quantity = 1) {
+    setCart((current) => ({
+      ...current,
+      [product.id]: Math.min(10, (current[product.id] || 0) + quantity),
+    }))
     notify(product.name + ' added to your cart')
   }
 
@@ -259,7 +268,7 @@ function App() {
                 const discount = Math.round((1 - p.price / p.oldPrice) * 100)
                 const wished = wishlist.includes(p.id)
                 return <article className="product-card" key={p.id}>
-                  <div className="product-image-wrap" onClick={() => setSelected(p)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelected(p)}>
+                  <div className="product-image-wrap" onClick={() => openProduct(p)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && openProduct(p)}>
                     {p.badge && <span className="product-badge">{p.badge}</span>}
                     <button className={'wish-button' + (wished ? ' wished' : '')} aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'} onClick={(e) => { e.stopPropagation(); toggleWishlist(p.id) }}><Heart size={17} fill={wished ? 'currentColor' : 'none'} /></button>
                     <img src={p.image} alt={p.name} loading="lazy" />
@@ -310,7 +319,111 @@ function App() {
 
       {cartOpen && <div className="drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="cart-drawer" onClick={(e) => e.stopPropagation()}><div className="drawer-head"><div><span className="section-kicker">YOUR SELECTION</span><h2>Shopping cart <small>({cartCount})</small></h2></div><button className="icon-button" aria-label="Close cart" onClick={() => setCartOpen(false)}><X /></button></div>{cartItems.length ? <><div className="cart-lines">{cartItems.map((item) => <div className="cart-line" key={item.id}><img src={item.image} alt={item.name} /><div className="cart-line-info"><strong>{item.name}</strong><span>{money(item.price)}</span><div className="quantity-control"><button aria-label="Decrease quantity" onClick={() => changeQuantity(item.id, -1)}><Minus size={13} /></button><b>{item.quantity}</b><button aria-label="Increase quantity" onClick={() => changeQuantity(item.id, 1)}><Plus size={13} /></button></div></div><button className="remove-line" aria-label="Remove item" onClick={() => changeQuantity(item.id, -item.quantity)}><Trash2 size={16} /></button></div>)}</div><div className="drawer-total"><div><span>Subtotal</span><strong>{money(cartTotal)}</strong></div><small>Shipping and taxes are calculated at checkout.</small><button className="button-primary checkout-button" onClick={() => { notify('Demo checkout only — no payment will be collected'); setCartOpen(false) }}>Continue to demo checkout <ArrowRight size={17} /></button><button className="continue-button" onClick={() => { setCartOpen(false); setFullCartOpen(true) }}>View full cart</button><button className="continue-button" onClick={() => setCartOpen(false)}>Continue shopping</button></div></> : <div className="cart-empty"><ShoppingBag size={42} /><h3>Your cart is waiting</h3><p>Add something you love and it will appear here.</p><button className="button-primary" onClick={() => setCartOpen(false)}>Explore products</button></div>}</aside></div>}
 
-      {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><section className="product-modal" onClick={(e) => e.stopPropagation()}><button className="modal-close icon-button" aria-label="Close details" onClick={() => setSelected(null)}><X /></button><img src={selected.image} alt={selected.name} /><div className="modal-copy"><span className="product-brand">{selected.brand} · {selected.category}</span><h2>{selected.name}</h2><div className="product-rating"><span><Star size={14} fill="currentColor" /> {selected.rating.toFixed(1)}</span><small>{selected.reviews.toLocaleString('en-IN')} customer reviews</small></div><p>{selected.description}</p><strong className="modal-price">{money(selected.price)}</strong><del>{money(selected.oldPrice)}</del><button className="button-primary" onClick={() => { addToCart(selected); setSelected(null) }}>Add to cart <ShoppingBag size={17} /></button><small className="demo-note"><ShieldCheck size={14} /> Demo catalogue item · availability is illustrative</small></div></section></div>}
+      {selected && (
+        <div className="product-detail-overlay">
+          <div className="product-detail-topbar">
+            <div className="product-detail-breadcrumb">
+              <button onClick={() => setSelected(null)}>Home</button>
+              <ChevronRight size={14} />
+              <button onClick={() => { setSelected(null); goToProducts(selected.category) }}>{selected.category}</button>
+              <ChevronRight size={14} />
+              <span>{selected.name}</span>
+            </div>
+            <button className="icon-button" aria-label="Close product details" onClick={() => setSelected(null)}><X /></button>
+          </div>
+
+          <section className="product-detail-layout">
+            <div className="product-detail-gallery">
+              <div className="product-detail-main-image">
+                {selected.badge && <span className="product-badge">{selected.badge}</span>}
+                <img src={selected.image} alt={selected.name} />
+              </div>
+              <div className="product-image-caption">
+                <span><ShieldCheck size={15} /> Product catalogue preview</span>
+                <span>Images are illustrative</span>
+              </div>
+            </div>
+
+            <div className="product-detail-info">
+              <span className="section-kicker">{selected.brand} · {selected.category}</span>
+              <h1>{selected.name}</h1>
+              <div className="product-detail-rating">
+                <span><Star size={16} fill="currentColor" /> {selected.rating.toFixed(1)}</span>
+                <span>{selected.reviews.toLocaleString('en-IN')} customer ratings</span>
+                <span className="rating-verified">Catalogue rating</span>
+              </div>
+
+              <p className="product-detail-description">{selected.description}</p>
+
+              <div className="product-detail-price">
+                <strong>{money(selected.price)}</strong>
+                <del>{money(selected.oldPrice)}</del>
+                <span>{Math.round((1 - selected.price / selected.oldPrice) * 100)}% off</span>
+              </div>
+              <p className="product-detail-tax">Displayed price in INR. Final pricing and availability require live catalogue integration.</p>
+
+              <div className="product-detail-divider" />
+              <div className="product-detail-quantity-row">
+                <div>
+                  <strong>Quantity</strong>
+                  <small>Choose how many to add</small>
+                </div>
+                <div className="quantity-control detail-quantity">
+                  <button aria-label="Decrease quantity" disabled={selectedQty <= 1} onClick={() => setSelectedQty((q) => Math.max(1, q - 1))}><Minus size={14} /></button>
+                  <b>{selectedQty}</b>
+                  <button aria-label="Increase quantity" disabled={selectedQty >= 10} onClick={() => setSelectedQty((q) => Math.min(10, q + 1))}><Plus size={14} /></button>
+                </div>
+              </div>
+
+              <div className="product-detail-actions">
+                <button className="button-primary" onClick={() => { addToCart(selected, selectedQty); setSelected(null) }}>
+                  <ShoppingBag size={17} /> Add {selectedQty} to cart
+                </button>
+                <button className={'detail-wishlist-button' + (wishlist.includes(selected.id) ? ' detail-wish-active' : '')} aria-pressed={wishlist.includes(selected.id)} onClick={() => toggleWishlist(selected.id)}>
+                  <Heart size={17} fill={wishlist.includes(selected.id) ? 'currentColor' : 'none'} />
+                  {wishlist.includes(selected.id) ? 'Saved to wishlist' : 'Add to wishlist'}
+                </button>
+              </div>
+
+              <div className="product-detail-assurance">
+                <div><Truck size={18} /><span><strong>Delivery options</strong><small>Shown during a future checkout step</small></span></div>
+                <div><ShieldCheck size={18} /><span><strong>Demo storefront</strong><small>No payment or inventory verification</small></span></div>
+                <div><PackageCheck size={18} /><span><strong>Product information</strong><small>Based on the current sample catalogue</small></span></div>
+              </div>
+
+              <div className="product-detail-overview">
+                <h3>Product overview</h3>
+                <p>{selected.description}</p>
+                <dl>
+                  <div><dt>Brand</dt><dd>{selected.brand}</dd></div>
+                  <div><dt>Category</dt><dd>{selected.category}</dd></div>
+                  <div><dt>Customer rating</dt><dd>{selected.rating.toFixed(1)} / 5</dd></div>
+                  <div><dt>Catalogue reviews</dt><dd>{selected.reviews.toLocaleString('en-IN')}</dd></div>
+                </dl>
+              </div>
+            </div>
+          </section>
+
+          <section className="product-detail-related">
+            <div className="section-heading">
+              <div><span className="section-kicker">KEEP EXPLORING</span><h2>More from the collection</h2></div>
+              <button className="text-link" onClick={() => { setSelected(null); goToProducts(selected.category) }}>View category <ArrowRight size={16} /></button>
+            </div>
+            <div className="detail-related-grid">
+              {products.filter((p) => p.category === selected.category && p.id !== selected.id).slice(0, 3).map((p) => (
+                <button className="detail-related-card" key={p.id} onClick={() => openProduct(p)}>
+                  <img src={p.image} alt={p.name} />
+                  <span><strong>{p.name}</strong><small>{money(p.price)}</small></span>
+                  <ChevronRight size={16} />
+                </button>
+              ))}
+              {products.filter((p) => p.category === selected.category && p.id !== selected.id).length === 0 && (
+                <p className="detail-no-related">Explore the full collection to discover more products.</p>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
 
       {toast && <div className="toast-message"><Check size={17} />{toast}</div>}
       <button className="floating-cart" aria-label="Open shopping cart" onClick={() => setCartOpen(true)}><ShoppingBag size={19} /><span>{cartCount}</span></button>
