@@ -59,6 +59,7 @@ function App() {
   const [cart, setCart] = useState<Record<string, number>>({})
   const [wishlist, setWishlist] = useState<string[]>([])
   const [cartOpen, setCartOpen] = useState(false)
+  const [fullCartOpen, setFullCartOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [selected, setSelected] = useState<Product | null>(null)
   const [toast, setToast] = useState('')
@@ -148,6 +149,65 @@ function App() {
       </header>
 
       <main>
+        {fullCartOpen ? (
+          <section className="cart-page section-shell">
+            <div className="cart-page-heading">
+              <div>
+                <span className="section-kicker">YOUR SELECTION</span>
+                <h1>Shopping cart</h1>
+                <p>Review your items before continuing.</p>
+              </div>
+              <button className="text-link" onClick={() => setFullCartOpen(false)}>Continue shopping <ArrowRight size={16} /></button>
+            </div>
+            {cartItems.length === 0 ? (
+              <div className="cart-page-empty">
+                <ShoppingBag size={42} />
+                <h2>Your cart is empty</h2>
+                <p>Explore the collection and add something you love.</p>
+                <button className="button-primary" onClick={() => setFullCartOpen(false)}>Explore products <ArrowRight size={16} /></button>
+              </div>
+            ) : (
+              <div className="cart-page-layout">
+                <div className="cart-page-items">
+                  <div className="cart-page-items-head"><strong>Your items ({cartCount})</strong><span>Price</span></div>
+                  {cartItems.map((item) => (
+                    <article className="cart-page-item" key={item.id}>
+                      <img src={item.image} alt={item.name} />
+                      <div className="cart-page-item-info">
+                        <span className="product-brand">{item.brand} · {item.category}</span>
+                        <h3>{item.name}</h3>
+                        <p className="cart-availability"><Check size={13} /> Available in demo catalogue</p>
+                        <div className="cart-page-controls">
+                          <div className="quantity-control">
+                            <button aria-label={`Decrease ${item.name} quantity`} onClick={() => changeQuantity(item.id, -1)}><Minus size={13} /></button>
+                            <b>{item.quantity}</b>
+                            <button aria-label={`Increase ${item.name} quantity`} onClick={() => changeQuantity(item.id, 1)}><Plus size={13} /></button>
+                          </div>
+                          <button className="cart-remove-button" onClick={() => changeQuantity(item.id, -item.quantity)}><Trash2 size={14} /> Remove</button>
+                        </div>
+                      </div>
+                      <strong className="cart-page-line-price">{money(item.price * item.quantity)}</strong>
+                    </article>
+                  ))}
+                </div>
+                <aside className="cart-summary">
+                  <span className="section-kicker">ORDER SUMMARY</span>
+                  <h2>Summary</h2>
+                  <div><span>Subtotal</span><strong>{money(cartTotal)}</strong></div>
+                  <div><span>Standard delivery</span><strong>{cartTotal >= 4999 ? 'FREE' : money(199)}</strong></div>
+                  <p className="shipping-hint">{cartTotal >= 4999 ? 'You qualify for free standard delivery.' : 'Add ' + money(4999 - cartTotal) + ' more for free standard delivery.'}</p>
+                  <div className="cart-summary-total"><span>Estimated total</span><strong>{money(cartTotal + (cartTotal >= 4999 ? 0 : 199))}</strong></div>
+                  <small>Final taxes and delivery options will be shown in a future checkout step.</small>
+                  <button className="button-primary cart-checkout-button" onClick={() => notify('Demo checkout is not connected yet. No payment will be collected.')}>Continue to checkout <ArrowRight size={17} /></button>
+                  <button className="continue-button" onClick={() => setFullCartOpen(false)}>Continue shopping</button>
+                  <div className="cart-safe-note"><ShieldCheck size={15} /> Demo storefront · no live payment processing</div>
+                </aside>
+              </div>
+            )}
+          </section>
+        ) : (
+          <>
+
         <section className="hero-wrap">
           <div className="hero">
             <img className="hero-image" src={photo('photo-1519389950473-47ba0277781c', 1800)} alt="Modern technology workspace with premium devices" />
@@ -238,6 +298,9 @@ function App() {
         <section className="newsletter-section">
           <div className="newsletter-inner"><div><span className="section-kicker">THE LATEST FROM SAMEEDOPS</span><h2>Good tech news.<br /><em>Delivered to your inbox.</em></h2><p>Sign up for product launches, curated picks and occasional offers.</p></div><form onSubmit={(e) => { e.preventDefault(); notify('Thanks for subscribing to SameedOps updates'); (e.currentTarget as HTMLFormElement).reset() }}><Mail size={19} /><input type="email" placeholder="Enter your email address" required aria-label="Email address" /><button type="submit">Subscribe <ArrowRight size={16} /></button></form></div>
         </section>
+
+          </>
+        )}
       </main>
 
       <footer className="site-footer">
@@ -245,7 +308,7 @@ function App() {
         <div className="footer-bottom"><span>© 2026 SameedOps. Built with modern technology.</span><span>Demo storefront · No live payments</span></div>
       </footer>
 
-      {cartOpen && <div className="drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="cart-drawer" onClick={(e) => e.stopPropagation()}><div className="drawer-head"><div><span className="section-kicker">YOUR SELECTION</span><h2>Shopping cart <small>({cartCount})</small></h2></div><button className="icon-button" aria-label="Close cart" onClick={() => setCartOpen(false)}><X /></button></div>{cartItems.length ? <><div className="cart-lines">{cartItems.map((item) => <div className="cart-line" key={item.id}><img src={item.image} alt={item.name} /><div className="cart-line-info"><strong>{item.name}</strong><span>{money(item.price)}</span><div className="quantity-control"><button aria-label="Decrease quantity" onClick={() => changeQuantity(item.id, -1)}><Minus size={13} /></button><b>{item.quantity}</b><button aria-label="Increase quantity" onClick={() => changeQuantity(item.id, 1)}><Plus size={13} /></button></div></div><button className="remove-line" aria-label="Remove item" onClick={() => changeQuantity(item.id, -item.quantity)}><Trash2 size={16} /></button></div>)}</div><div className="drawer-total"><div><span>Subtotal</span><strong>{money(cartTotal)}</strong></div><small>Shipping and taxes are calculated at checkout.</small><button className="button-primary checkout-button" onClick={() => { notify('Demo checkout only — no payment will be collected'); setCartOpen(false) }}>Continue to demo checkout <ArrowRight size={17} /></button><button className="continue-button" onClick={() => setCartOpen(false)}>Continue shopping</button></div></> : <div className="cart-empty"><ShoppingBag size={42} /><h3>Your cart is waiting</h3><p>Add something you love and it will appear here.</p><button className="button-primary" onClick={() => setCartOpen(false)}>Explore products</button></div>}</aside></div>}
+      {cartOpen && <div className="drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="cart-drawer" onClick={(e) => e.stopPropagation()}><div className="drawer-head"><div><span className="section-kicker">YOUR SELECTION</span><h2>Shopping cart <small>({cartCount})</small></h2></div><button className="icon-button" aria-label="Close cart" onClick={() => setCartOpen(false)}><X /></button></div>{cartItems.length ? <><div className="cart-lines">{cartItems.map((item) => <div className="cart-line" key={item.id}><img src={item.image} alt={item.name} /><div className="cart-line-info"><strong>{item.name}</strong><span>{money(item.price)}</span><div className="quantity-control"><button aria-label="Decrease quantity" onClick={() => changeQuantity(item.id, -1)}><Minus size={13} /></button><b>{item.quantity}</b><button aria-label="Increase quantity" onClick={() => changeQuantity(item.id, 1)}><Plus size={13} /></button></div></div><button className="remove-line" aria-label="Remove item" onClick={() => changeQuantity(item.id, -item.quantity)}><Trash2 size={16} /></button></div>)}</div><div className="drawer-total"><div><span>Subtotal</span><strong>{money(cartTotal)}</strong></div><small>Shipping and taxes are calculated at checkout.</small><button className="button-primary checkout-button" onClick={() => { notify('Demo checkout only — no payment will be collected'); setCartOpen(false) }}>Continue to demo checkout <ArrowRight size={17} /></button><button className="continue-button" onClick={() => { setCartOpen(false); setFullCartOpen(true) }}>View full cart</button><button className="continue-button" onClick={() => setCartOpen(false)}>Continue shopping</button></div></> : <div className="cart-empty"><ShoppingBag size={42} /><h3>Your cart is waiting</h3><p>Add something you love and it will appear here.</p><button className="button-primary" onClick={() => setCartOpen(false)}>Explore products</button></div>}</aside></div>}
 
       {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><section className="product-modal" onClick={(e) => e.stopPropagation()}><button className="modal-close icon-button" aria-label="Close details" onClick={() => setSelected(null)}><X /></button><img src={selected.image} alt={selected.name} /><div className="modal-copy"><span className="product-brand">{selected.brand} · {selected.category}</span><h2>{selected.name}</h2><div className="product-rating"><span><Star size={14} fill="currentColor" /> {selected.rating.toFixed(1)}</span><small>{selected.reviews.toLocaleString('en-IN')} customer reviews</small></div><p>{selected.description}</p><strong className="modal-price">{money(selected.price)}</strong><del>{money(selected.oldPrice)}</del><button className="button-primary" onClick={() => { addToCart(selected); setSelected(null) }}>Add to cart <ShoppingBag size={17} /></button><small className="demo-note"><ShieldCheck size={14} /> Demo catalogue item · availability is illustrative</small></div></section></div>}
 
