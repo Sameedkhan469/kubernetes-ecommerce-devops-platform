@@ -1,10 +1,20 @@
 # SameedOps Architecture
 
+## Three main parts
+
+SameedOps has only three top-level parts:
+
+1. Frontend
+2. Backend (made up of microservices)
+3. PostgreSQL database
+
+The API Gateway is a component of the backend. The individual business services are also components of the backend.
+
 ## High-level request flow
 
 ```mermaid
-flowchart LR
-  Browser[React storefront] --> Gateway[API Gateway]
+flowchart TD
+  Browser[React Frontend] --> Gateway[Backend API Gateway]
   Gateway --> User[User Service]
   Gateway --> Product[Product Service]
   Gateway --> Order[Order Service]
@@ -14,34 +24,40 @@ flowchart LR
   User --> DB[(PostgreSQL)]
   Product --> DB
   Order --> DB
-  Inventory --> DB
   Payment --> DB
-  Gateway -. cache path .-> Redis[(Redis)]
-  Order --> MQ[(RabbitMQ)]
-  Payment --> MQ
-  MQ --> Notify
+  Inventory --> DB
+  Notify --> DB
 ```
 
-The diagram shows the target architecture. The API Gateway and local infrastructure configuration are the first implementation milestone; downstream service business logic is being added incrementally.
+The browser calls the API Gateway. The gateway forwards each request to the correct service. Services communicate with one another through HTTP APIs when a workflow requires it. Services do not access another service's tables directly.
 
-## Service responsibilities
+## Backend service responsibilities
 
-| Component | Responsibility |
+| Service | Responsibility |
 |---|---|
-| API Gateway | Single frontend entry point, request routing, CORS, security headers and rate limiting |
-| User Service | Registration, login, profile and saved addresses |
-| Product Service | Product catalogue, category and product queries |
-| Order Service | Order lifecycle and order history |
-| Payment Service | Payment attempt records and provider integration boundary |
+| API Gateway | Single frontend entry point and request routing |
+| User Service | Customer registration, login, profile and saved addresses |
+| Product Service | Product catalogue, categories and product queries |
+| Order Service | Order creation, order lifecycle and order history |
+| Payment Service | Demo payment-attempt records and provider integration boundary |
 | Inventory Service | Stock availability and reservation |
-| Notification Service | Consumes order events and sends order notifications |
+| Notification Service | Order-related customer notifications |
 
-## Data and messaging
+## Database approach
 
-- PostgreSQL is the source of truth for durable business data.
-- Redis is intended for cache and short-lived data, not the source of truth for orders.
-- RabbitMQ carries asynchronous domain events, for example `orders.created`.
-- Services own their data and communicate over versioned HTTP APIs or asynchronous events.
+- PostgreSQL is the only database technology in the initial project.
+- A single local PostgreSQL server keeps development setup straightforward.
+- Each microservice owns its own PostgreSQL schema and is responsible for that schema's tables.
+- A service must not read or write another service's tables directly. It must call the owning service's HTTP API.
+- The database is not exposed to the browser. Only backend services connect to it.
+- Separate database instances can be introduced for individual services when the project needs independent scaling or stronger isolation.
+
+## Service communication
+
+- Frontend to backend: HTTP requests to the API Gateway.
+- API Gateway to microservices: HTTP proxy requests.
+- Microservice to microservice: direct HTTP API calls where needed.
+- No message broker or cache is included in the initial architecture.
 
 ## Local ports
 
@@ -56,14 +72,11 @@ The diagram shows the target architecture. The API Gateway and local infrastruct
 | Inventory Service | 4005 |
 | Notification Service | 4006 |
 | PostgreSQL | 5432 |
-| Redis | 6379 |
-| RabbitMQ AMQP | 5672 |
-| RabbitMQ Management | 15672 |
 
 ## Security boundaries
 
-- The browser must call the API Gateway, not connect directly to databases or internal services.
-- Authentication and authorization belong in the backend; frontend-only account state is a prototype.
-- Production secrets must come from a secret manager or deployment secrets, never from Git.
+- The browser must call the API Gateway, not connect directly to the database or internal services.
+- Authentication and authorization will be implemented in the backend; frontend-only account state is currently a prototype.
+- Database credentials must be kept in local environment files or deployment secrets, never committed to Git.
 - Payment card data and banking passwords must not be collected by this demo application.
-- Network policies and authentication between services will be added before production deployment.
+- Internal services and the database should not be publicly exposed.

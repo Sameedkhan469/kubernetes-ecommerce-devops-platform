@@ -1,28 +1,32 @@
 # SameedOps Backend
 
-Backend workspace for the SameedOps E-Commerce Microservices Platform.
+The backend is made up of independently structured Node.js microservices. The frontend communicates with them through the API Gateway.
 
-## Architecture
+## Main parts of the project
 
-The React storefront talks only to the API Gateway. The gateway forwards requests to independently deployable services:
+- Frontend — React storefront (in the `frontend/` folder)
+- Backend — API Gateway and business microservices (this folder)
+- Database — PostgreSQL
+
+## Microservices
 
 - User Service — customer registration, login, profile and addresses
 - Product Service — product catalogue and categories
 - Order Service — order creation and order history
-- Payment Service — payment orchestration; currently demo-only
+- Payment Service — demo payment orchestration; no real payment credentials
 - Inventory Service — stock availability and reservations
-- Notification Service — order event notifications
+- Notification Service — customer order notifications
 
-Infrastructure dependencies for local development:
+## Simple local architecture
 
-- PostgreSQL — durable relational data
-- Redis — caching and short-lived data
-- RabbitMQ — asynchronous event messaging
+The local setup uses one PostgreSQL server. Each service will own a separate schema and must access only its own tables. When one service needs information owned by another service, it calls that service's HTTP API.
+
+Redis and RabbitMQ are intentionally not part of this project setup. The first version uses HTTP APIs and PostgreSQL only.
 
 ## Local development
 
-1. Copy `.env.example` to `.env` and adjust local development values.
-2. Start the infrastructure:
+1. Copy `.env.example` to `.env` and adjust the local development values.
+2. Start PostgreSQL:
 
    ```bash
    docker compose up -d
@@ -37,8 +41,8 @@ Infrastructure dependencies for local development:
 
 4. Check `http://localhost:4000/health`.
 
-The gateway routes are configured for service containers or local processes. Until the downstream services are implemented and started, proxied business routes will return a service-unavailable response. The health endpoint only confirms that the gateway process is running; it does not claim that all services are ready.
+The gateway routes are prepared for local service processes. Until a downstream service is implemented and started, its proxied route returns HTTP 503. The health endpoint checks only the gateway process.
 
 ## Important
 
-This is the backend foundation milestone. Database schemas, secure authentication, business APIs, event publishing/consumption and integration tests are implemented in the following service milestones. Do not expose the local infrastructure ports publicly. The demo payment service will never collect real card or banking credentials.
+This is the backend foundation milestone. Business APIs, database schemas, backend authentication and integration tests are added as the microservices are implemented. Do not expose the local database port publicly. The demo payment service must never collect real card or banking credentials.
