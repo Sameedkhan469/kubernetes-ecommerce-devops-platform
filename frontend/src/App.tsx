@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { AccountPortal, type AccountPage } from './components/account/AccountPortal'
 import {
   ArrowRight, Check, ChevronDown, ChevronRight, Heart, Menu, Minus,
   PackageCheck, Plus, Search, ShieldCheck, ShoppingBag, Star, Truck,
@@ -56,7 +57,14 @@ function App() {
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
   const [sort, setSort] = useState('featured')
-  const [cart, setCart] = useState<Record<string, number>>({})
+  const [cart, setCart] = useState<Record<string, number>>(() => {
+    try {
+      const saved = window.localStorage.getItem('sameedops-cart')
+      return saved ? (JSON.parse(saved) as Record<string, number>) : {}
+    } catch {
+      return {}
+    }
+  })
   const [wishlist, setWishlist] = useState<string[]>(() => {
     try {
       const saved = window.localStorage.getItem('sameedops-wishlist')
@@ -68,6 +76,8 @@ function App() {
   const [cartOpen, setCartOpen] = useState(false)
   const [fullCartOpen, setFullCartOpen] = useState(false)
   const [fullWishlistOpen, setFullWishlistOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
+  const [accountInitialPage, setAccountInitialPage] = useState<AccountPage>('login')
   const [fullShopOpen, setFullShopOpen] = useState(false)
   const [shopBrands, setShopBrands] = useState<string[]>([])
   const [shopMaxPrice, setShopMaxPrice] = useState(150000)
@@ -87,6 +97,10 @@ function App() {
   useEffect(() => {
     window.localStorage.setItem('sameedops-wishlist', JSON.stringify(wishlist))
   }, [wishlist])
+
+  useEffect(() => {
+    window.localStorage.setItem('sameedops-cart', JSON.stringify(cart))
+  }, [cart])
 
   const wishlistProducts = products.filter((product) => wishlist.includes(product.id))
   const cartTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
@@ -132,6 +146,17 @@ function App() {
     window.setTimeout(() => setToast(''), 2400)
   }
 
+  function openAccount(nextPage: AccountPage = 'login') {
+    setAccountInitialPage(nextPage)
+    setAccountOpen(true)
+    setFullShopOpen(false)
+    setFullCartOpen(false)
+    setFullWishlistOpen(false)
+    setCartOpen(false)
+    setMobileOpen(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   function openProduct(product: Product) {
     setSelectedQty(1)
     setSelected(product)
@@ -162,6 +187,7 @@ function App() {
   }
 
   function openWishlist() {
+    setAccountOpen(false)
     setFullWishlistOpen(true)
     setFullShopOpen(false)
     setFullCartOpen(false)
@@ -176,11 +202,13 @@ function App() {
     setMobileOpen(false)
     setFullCartOpen(false)
     setFullWishlistOpen(false)
+    setAccountOpen(false)
     setFullShopOpen(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   function goHome() {
+    setAccountOpen(false)
     setFullShopOpen(false)
     setFullCartOpen(false)
     setFullWishlistOpen(false)
@@ -234,17 +262,34 @@ function App() {
           <button type="submit">Search</button>
         </form>
         <div className="header-actions">
-          <button className="icon-button account-button" aria-label="Account" onClick={() => notify('Customer accounts will be connected in the next milestone')}><CircleUserRound /></button>
+          <button className="icon-button account-button" aria-label="Open customer account" onClick={() => openAccount('login')}><CircleUserRound /></button>
           <button className="icon-button wishlist-header" aria-label="Open wishlist" onClick={openWishlist}><Heart />{wishlist.length > 0 && <i>{wishlist.length}</i>}</button>
           <button className="icon-button cart-header" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag />{cartCount > 0 && <i>{cartCount}</i>}</button>
           <button className="icon-button mobile-menu-button" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X /> : <Menu />}</button>
         </div>
-        {mobileOpen && <div className="mobile-menu"><a href="#products" onClick={() => goToProducts()}>Shop all products</a>{categories.map((c) => <button key={c.name} onClick={() => goToProducts(c.name)}>{c.name}</button>)}</div>}
+        {mobileOpen && <div className="mobile-menu"><a href="#products" onClick={() => goToProducts()}>Shop all products</a>{categories.map((c) => <button key={c.name} onClick={() => goToProducts(c.name)}>{c.name}</button>)}<button onClick={() => openAccount('login')}>My account</button></div>}
       </header>
 
       <main>
 
-        {fullWishlistOpen ? (
+        {accountOpen ? (
+          <AccountPortal
+            initialPage={accountInitialPage}
+            cartItems={cartItems.map((item) => ({
+              id: item.id,
+              name: item.name,
+              image: item.image,
+              price: item.price,
+              quantity: item.quantity,
+              brand: item.brand,
+              category: item.category,
+            }))}
+            cartSubtotal={cartTotal}
+            onClearCart={() => setCart({})}
+            onContinueShopping={() => { setAccountOpen(false); goHome() }}
+            onToast={notify}
+          />
+        ) : fullWishlistOpen ? (
           <section className="wishlist-page section-shell">
             <div className="wishlist-page-breadcrumb">
               <button onClick={goHome}>Home</button>
@@ -439,7 +484,7 @@ function App() {
                   <p className="shipping-hint">{cartTotal >= 4999 ? 'You qualify for free standard delivery.' : 'Add ' + money(4999 - cartTotal) + ' more for free standard delivery.'}</p>
                   <div className="cart-summary-total"><span>Estimated total</span><strong>{money(cartTotal + (cartTotal >= 4999 ? 0 : 199))}</strong></div>
                   <small>Final taxes and delivery options will be shown in a future checkout step.</small>
-                  <button className="button-primary cart-checkout-button" onClick={() => notify('Demo checkout is not connected yet. No payment will be collected.')}>Continue to checkout <ArrowRight size={17} /></button>
+                  <button className="button-primary cart-checkout-button" onClick={() => openAccount('checkout')}>Continue to checkout <ArrowRight size={17} /></button>
                   <button className="continue-button" onClick={() => setFullCartOpen(false)}>Continue shopping</button>
                   <div className="cart-safe-note"><ShieldCheck size={15} /> Demo storefront · no live payment processing</div>
                 </aside>
@@ -545,11 +590,11 @@ function App() {
       </main>
 
       <footer className="site-footer">
-        <div className="footer-main"><div className="footer-brand"><a className="brand" href="#"><span className="brand-mark">S</span><span>Sameed<span className="brand-blue">Ops</span></span></a><p>Discover technology that helps you work, create and live better.</p><div className="footer-social"><span>in</span><span>f</span><span>◎</span></div></div><div><strong>Explore</strong><a href="#products">Shop all</a><a href="#categories">Categories</a><a href="#deals">Featured deals</a></div><div><strong>Customer care</strong><a href="#about">Why SameedOps</a><a href="mailto:support@sameedops.example">Contact support</a><a href="#about">Shipping information</a></div><div><strong>My account</strong><button onClick={() => notify('Account features will be connected in a later milestone')}>Sign in</button><button onClick={() => setCartOpen(true)}>Shopping cart</button><button onClick={() => notify(wishlist.length + ' saved item(s)')}>Wishlist</button></div></div>
+        <div className="footer-main"><div className="footer-brand"><a className="brand" href="#"><span className="brand-mark">S</span><span>Sameed<span className="brand-blue">Ops</span></span></a><p>Discover technology that helps you work, create and live better.</p><div className="footer-social"><span>in</span><span>f</span><span>◎</span></div></div><div><strong>Explore</strong><a href="#products">Shop all</a><a href="#categories">Categories</a><a href="#deals">Featured deals</a></div><div><strong>Customer care</strong><a href="#about">Why SameedOps</a><a href="mailto:support@sameedops.example">Contact support</a><a href="#about">Shipping information</a></div><div><strong>My account</strong><button onClick={() => openAccount('login')}>Sign in</button><button onClick={() => setCartOpen(true)}>Shopping cart</button><button onClick={openWishlist}>Wishlist</button></div></div>
         <div className="footer-bottom"><span>© 2026 SameedOps. Built with modern technology.</span><span>Demo storefront · No live payments</span></div>
       </footer>
 
-      {cartOpen && <div className="drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="cart-drawer" onClick={(e) => e.stopPropagation()}><div className="drawer-head"><div><span className="section-kicker">YOUR SELECTION</span><h2>Shopping cart <small>({cartCount})</small></h2></div><button className="icon-button" aria-label="Close cart" onClick={() => setCartOpen(false)}><X /></button></div>{cartItems.length ? <><div className="cart-lines">{cartItems.map((item) => <div className="cart-line" key={item.id}><img src={item.image} alt={item.name} /><div className="cart-line-info"><strong>{item.name}</strong><span>{money(item.price)}</span><div className="quantity-control"><button aria-label="Decrease quantity" onClick={() => changeQuantity(item.id, -1)}><Minus size={13} /></button><b>{item.quantity}</b><button aria-label="Increase quantity" onClick={() => changeQuantity(item.id, 1)}><Plus size={13} /></button></div></div><button className="remove-line" aria-label="Remove item" onClick={() => changeQuantity(item.id, -item.quantity)}><Trash2 size={16} /></button></div>)}</div><div className="drawer-total"><div><span>Subtotal</span><strong>{money(cartTotal)}</strong></div><small>Shipping and taxes are calculated at checkout.</small><button className="button-primary checkout-button" onClick={() => { notify('Demo checkout only — no payment will be collected'); setCartOpen(false) }}>Continue to demo checkout <ArrowRight size={17} /></button><button className="continue-button" onClick={() => { setCartOpen(false); setFullCartOpen(true) }}>View full cart</button><button className="continue-button" onClick={() => setCartOpen(false)}>Continue shopping</button></div></> : <div className="cart-empty"><ShoppingBag size={42} /><h3>Your cart is waiting</h3><p>Add something you love and it will appear here.</p><button className="button-primary" onClick={() => setCartOpen(false)}>Explore products</button></div>}</aside></div>}
+      {cartOpen && <div className="drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="cart-drawer" onClick={(e) => e.stopPropagation()}><div className="drawer-head"><div><span className="section-kicker">YOUR SELECTION</span><h2>Shopping cart <small>({cartCount})</small></h2></div><button className="icon-button" aria-label="Close cart" onClick={() => setCartOpen(false)}><X /></button></div>{cartItems.length ? <><div className="cart-lines">{cartItems.map((item) => <div className="cart-line" key={item.id}><img src={item.image} alt={item.name} /><div className="cart-line-info"><strong>{item.name}</strong><span>{money(item.price)}</span><div className="quantity-control"><button aria-label="Decrease quantity" onClick={() => changeQuantity(item.id, -1)}><Minus size={13} /></button><b>{item.quantity}</b><button aria-label="Increase quantity" onClick={() => changeQuantity(item.id, 1)}><Plus size={13} /></button></div></div><button className="remove-line" aria-label="Remove item" onClick={() => changeQuantity(item.id, -item.quantity)}><Trash2 size={16} /></button></div>)}</div><div className="drawer-total"><div><span>Subtotal</span><strong>{money(cartTotal)}</strong></div><small>Shipping and taxes are calculated at checkout.</small><button className="button-primary checkout-button" onClick={() => openAccount('checkout')}>Continue to checkout <ArrowRight size={17} /></button><button className="continue-button" onClick={() => { setCartOpen(false); setFullCartOpen(true) }}>View full cart</button><button className="continue-button" onClick={() => setCartOpen(false)}>Continue shopping</button></div></> : <div className="cart-empty"><ShoppingBag size={42} /><h3>Your cart is waiting</h3><p>Add something you love and it will appear here.</p><button className="button-primary" onClick={() => setCartOpen(false)}>Explore products</button></div>}</aside></div>}
 
       {selected && (
         <div className="product-detail-overlay">
