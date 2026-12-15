@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
+import './account-portal.css'
 import {
   ArrowLeft, ArrowRight, BadgeCheck, Bell, Box, Building2, CalendarDays,
   Check, ChevronRight, CircleUserRound, ClipboardList, CreditCard, FileText,
