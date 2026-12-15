@@ -1,0 +1,258 @@
+import { useMemo, useState } from 'react'
+import {
+  ArrowRight, Check, ChevronDown, ChevronRight, Heart, Menu, Minus,
+  PackageCheck, Plus, Search, ShieldCheck, ShoppingBag, Star, Truck,
+  X, Zap, Headphones, Laptop, Smartphone, Watch, Gamepad2, Camera,
+  Speaker, Home, Trash2, Sparkles, Mail, SlidersHorizontal, CircleUserRound
+} from 'lucide-react'
+
+type Product = {
+  id: string
+  name: string
+  category: string
+  brand: string
+  price: number
+  oldPrice: number
+  rating: number
+  reviews: number
+  badge?: string
+  image: string
+  description: string
+}
+
+const photo = (id: string, width = 900) =>
+  'https://images.unsplash.com/' + id + '?auto=format&fit=crop&w=' + width + '&q=85'
+
+const products: Product[] = [
+  { id: 'p01', name: 'Nova X15 Pro Smartphone', category: 'Smartphones', brand: 'Nova', price: 72999, oldPrice: 82999, rating: 4.8, reviews: 1248, badge: 'BESTSELLER', image: photo('photo-1511707171634-5f897ff02aa9'), description: 'A brilliant AMOLED display, pro-grade camera system and all-day battery in a refined flagship design.' },
+  { id: 'p02', name: 'VertexBook Pro 16', category: 'Laptops', brand: 'Vertex', price: 124999, oldPrice: 139999, rating: 4.9, reviews: 862, badge: 'TOP RATED', image: photo('photo-1496181133206-80ce9b88a853'), description: 'A powerful, lightweight laptop built for creative work, development and everyday productivity.' },
+  { id: 'p03', name: 'Sonara ANC 700 Headphones', category: 'Audio', brand: 'Sonara', price: 22999, oldPrice: 27999, rating: 4.7, reviews: 2140, badge: 'SALE', image: photo('photo-1505740420928-5e560c06d30e'), description: 'Immersive wireless sound with adaptive noise cancellation and soft all-day comfort.' },
+  { id: 'p04', name: 'Pulse Watch 4', category: 'Smart Watches', brand: 'Pulse', price: 15999, oldPrice: 18999, rating: 4.6, reviews: 934, image: photo('photo-1523275335684-37898b6baf30'), description: 'Track activity, stay connected and keep your day in view with a crisp always-on display.' },
+  { id: 'p05', name: 'Lumen Studio Mirrorless Camera', category: 'Electronics', brand: 'Lumen', price: 89999, oldPrice: 99999, rating: 4.8, reviews: 402, badge: 'NEW', image: photo('photo-1516035069371-29a1b244cc32'), description: 'Capture the moment with detailed stills, advanced autofocus and high-resolution video.' },
+  { id: 'p06', name: 'Arcadia Wireless Controller', category: 'Gaming', brand: 'Arcadia', price: 6499, oldPrice: 7999, rating: 4.5, reviews: 710, image: photo('photo-1592840496694-26d035b52b48'), description: 'Responsive controls, comfortable ergonomics and low-latency wireless play.' },
+  { id: 'p07', name: 'Lumen Home Smart Speaker', category: 'Audio', brand: 'Lumen', price: 8499, oldPrice: 10999, rating: 4.4, reviews: 1890, badge: 'POPULAR', image: photo('photo-1608043152269-423dbba4e7e1'), description: 'Room-filling audio for music, podcasts and a connected home experience.' },
+  { id: 'p08', name: 'Volt Mechanical Keyboard', category: 'Accessories', brand: 'Volt', price: 8999, oldPrice: 10999, rating: 4.7, reviews: 870, image: photo('photo-1587829741301-dc798b83add3'), description: 'A compact mechanical keyboard with tactile feedback and a clean, durable finish.' },
+  { id: 'p09', name: 'Nova Tab 11', category: 'Electronics', brand: 'Nova', price: 34999, oldPrice: 39999, rating: 4.7, reviews: 733, image: photo('photo-1544244015-0df4b3ffc6b0'), description: 'A vivid tablet for streaming, reading, sketching and focused work on the move.' },
+  { id: 'p10', name: 'Volt 20,000mAh Power Bank', category: 'Accessories', brand: 'Volt', price: 3999, oldPrice: 5499, rating: 4.6, reviews: 5210, badge: 'VALUE PICK', image: photo('photo-1609592806596-b43bada8aee2'), description: 'High-capacity portable power with fast USB-C charging for your everyday devices.' },
+  { id: 'p11', name: 'Kairo Smart Air Purifier', category: 'Home Appliances', brand: 'Kairo', price: 18999, oldPrice: 22999, rating: 4.5, reviews: 516, image: photo('photo-1585771724684-38269d6639fd'), description: 'Quiet, intelligent air care with simple controls and a compact home-friendly design.' },
+  { id: 'p12', name: 'Sonara True Wireless Buds', category: 'Audio', brand: 'Sonara', price: 6999, oldPrice: 8999, rating: 4.6, reviews: 1660, image: photo('photo-1606220945770-b5b6c2c55bf1'), description: 'Pocket-sized true wireless earbuds with clear calls and a comfortable secure fit.' },
+]
+
+const categories = [
+  { name: 'Smartphones', icon: Smartphone, detail: 'Flagship phones & essentials' },
+  { name: 'Laptops', icon: Laptop, detail: 'Power for work and play' },
+  { name: 'Audio', icon: Headphones, detail: 'Sound without compromise' },
+  { name: 'Smart Watches', icon: Watch, detail: 'Smarter everyday living' },
+  { name: 'Gaming', icon: Gamepad2, detail: 'Gear up and play' },
+  { name: 'Electronics', icon: Camera, detail: 'Discover what’s next' },
+  { name: 'Home Appliances', icon: Home, detail: 'Comfort meets technology' },
+  { name: 'Accessories', icon: Speaker, detail: 'The finishing touches' },
+]
+
+const money = (n: number) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
+
+function App() {
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('All')
+  const [sort, setSort] = useState('featured')
+  const [cart, setCart] = useState<Record<string, number>>({})
+  const [wishlist, setWishlist] = useState<string[]>([])
+  const [cartOpen, setCartOpen] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [selected, setSelected] = useState<Product | null>(null)
+  const [toast, setToast] = useState('')
+
+  const cartItems = useMemo(
+    () => products.filter((p) => cart[p.id]).map((p) => ({ ...p, quantity: cart[p.id] })),
+    [cart],
+  )
+  const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
+  const cartTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+
+  const visibleProducts = useMemo(() => {
+    let result = products.filter((p) =>
+      (category === 'All' || p.category === category) &&
+      (p.name + ' ' + p.brand + ' ' + p.category).toLowerCase().includes(search.toLowerCase())
+    )
+    if (sort === 'price-low') result = [...result].sort((a, b) => a.price - b.price)
+    if (sort === 'price-high') result = [...result].sort((a, b) => b.price - a.price)
+    if (sort === 'rating') result = [...result].sort((a, b) => b.rating - a.rating)
+    return result
+  }, [category, search, sort])
+
+  function notify(message: string) {
+    setToast(message)
+    window.setTimeout(() => setToast(''), 2400)
+  }
+
+  function addToCart(product: Product) {
+    setCart((current) => ({ ...current, [product.id]: Math.min(10, (current[product.id] || 0) + 1) }))
+    notify(product.name + ' added to your cart')
+  }
+
+  function changeQuantity(id: string, delta: number) {
+    setCart((current) => {
+      const next = (current[id] || 0) + delta
+      const updated = { ...current }
+      if (next <= 0) delete updated[id]
+      else updated[id] = Math.min(10, next)
+      return updated
+    })
+  }
+
+  function toggleWishlist(id: string) {
+    const exists = wishlist.includes(id)
+    setWishlist((current) => exists ? current.filter((item) => item !== id) : [...current, id])
+    notify(exists ? 'Removed from wishlist' : 'Saved to your wishlist')
+  }
+
+  function goToProducts(nextCategory = 'All') {
+    setCategory(nextCategory)
+    setMobileOpen(false)
+    document.getElementById('products')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  return (
+    <div className="storefront">
+      <div className="announcement">
+        <span><Truck size={15} /> Free shipping on eligible orders over ₹4,999</span>
+        <span className="announcement-center"><Zap size={14} /> Exclusive technology deals — save up to 30%</span>
+        <span className="announcement-right">Customer support · 24/7</span>
+      </div>
+
+      <header className="site-header">
+        <a className="brand" href="#" onClick={() => { setCategory('All'); setSearch('') }}>
+          <span className="brand-mark">S</span>
+          <span>Sameed<span className="brand-blue">Ops</span></span>
+        </a>
+        <nav className="desktop-nav" aria-label="Main navigation">
+          <a className="active" href="#">Home</a>
+          <a href="#products" onClick={() => setCategory('All')}>Shop</a>
+          <a href="#categories">Categories</a>
+          <a href="#deals">Deals</a>
+          <a href="#about">About</a>
+        </nav>
+        <form className="search-box" onSubmit={(e) => { e.preventDefault(); goToProducts() }}>
+          <Search size={18} />
+          <input value={search} onChange={(e) => { setSearch(e.target.value); if (e.target.value) setCategory('All') }} placeholder="Search phones, laptops, audio..." aria-label="Search products" />
+          <button type="submit">Search</button>
+        </form>
+        <div className="header-actions">
+          <button className="icon-button account-button" aria-label="Account" onClick={() => notify('Customer accounts will be connected in the next milestone')}><CircleUserRound /></button>
+          <button className="icon-button wishlist-header" aria-label="Wishlist" onClick={() => notify(wishlist.length + ' saved item(s) in your wishlist')}><Heart />{wishlist.length > 0 && <i>{wishlist.length}</i>}</button>
+          <button className="icon-button cart-header" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag />{cartCount > 0 && <i>{cartCount}</i>}</button>
+          <button className="icon-button mobile-menu-button" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X /> : <Menu />}</button>
+        </div>
+        {mobileOpen && <div className="mobile-menu"><a href="#products" onClick={() => goToProducts()}>Shop all products</a>{categories.map((c) => <button key={c.name} onClick={() => goToProducts(c.name)}>{c.name}</button>)}</div>}
+      </header>
+
+      <main>
+        <section className="hero-wrap">
+          <div className="hero">
+            <img className="hero-image" src={photo('photo-1519389950473-47ba0277781c', 1800)} alt="Modern technology workspace with premium devices" />
+            <div className="hero-shade" />
+            <div className="hero-content">
+              <span className="eyebrow"><Sparkles size={14} /> THE SAMEEDOPS EXPERIENCE</span>
+              <h1>Upgrade Your World with <em>Smarter Technology.</em></h1>
+              <p>Discover thoughtfully selected electronics, smart devices and everyday technology — made to move with you.</p>
+              <div className="hero-buttons">
+                <button className="button-primary" onClick={() => goToProducts()}>Shop now <ArrowRight size={17} /></button>
+                <button className="button-ghost" onClick={() => document.getElementById('categories')?.scrollIntoView({ behavior: 'smooth' })}>Explore categories</button>
+              </div>
+              <div className="hero-trust">
+                <span><ShieldCheck /> Trusted shopping</span>
+                <span><Truck /> Convenient delivery</span>
+                <span><PackageCheck /> Quality selection</span>
+              </div>
+            </div>
+            <div className="hero-offer"><small>FEATURED OFFER</small><strong>Up to 30% off</strong><span>Selected technology</span></div>
+          </div>
+        </section>
+
+        <section className="category-section section-shell" id="categories">
+          <div className="section-heading">
+            <div><span className="section-kicker">FIND YOUR NEXT FAVORITE</span><h2>Shop by category</h2><p>Explore technology for every part of your day.</p></div>
+            <button className="text-link" onClick={() => goToProducts()}>View all categories <ArrowRight size={16} /></button>
+          </div>
+          <div className="category-grid">
+            {categories.map(({ name, icon: Icon, detail }) => (
+              <button className={'category-card' + (category === name ? ' category-selected' : '')} key={name} onClick={() => goToProducts(name)}>
+                <span className="category-icon"><Icon /></span><span className="category-copy"><strong>{name}</strong><small>{detail}</small></span><ChevronRight className="category-arrow" size={17} />
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="products-section section-shell" id="products">
+          <div className="section-heading products-heading">
+            <div><span className="section-kicker">CURATED FOR YOU</span><h2>{category === 'All' ? 'Trending products' : category}</h2><p>Thoughtful picks, trusted quality and technology worth getting excited about.</p></div>
+            <label className="sort-control"><SlidersHorizontal size={16} /><span>Sort by</span><select value={sort} onChange={(e) => setSort(e.target.value)}><option value="featured">Featured</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="rating">Top rated</option></select><ChevronDown size={14} /></label>
+          </div>
+          <div className="filter-row">
+            {['All', ...categories.map((c) => c.name)].map((name) => <button key={name} className={'filter-chip' + (category === name ? ' filter-active' : '')} onClick={() => setCategory(name)}>{name}</button>)}
+            {search && <button className="clear-filter" onClick={() => setSearch('')}>Clear search <X size={13} /></button>}
+          </div>
+          {visibleProducts.length ? (
+            <div className="product-grid">
+              {visibleProducts.map((p) => {
+                const discount = Math.round((1 - p.price / p.oldPrice) * 100)
+                const wished = wishlist.includes(p.id)
+                return <article className="product-card" key={p.id}>
+                  <div className="product-image-wrap" onClick={() => setSelected(p)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && setSelected(p)}>
+                    {p.badge && <span className="product-badge">{p.badge}</span>}
+                    <button className={'wish-button' + (wished ? ' wished' : '')} aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'} onClick={(e) => { e.stopPropagation(); toggleWishlist(p.id) }}><Heart size={17} fill={wished ? 'currentColor' : 'none'} /></button>
+                    <img src={p.image} alt={p.name} loading="lazy" />
+                    <span className="quick-view">Quick view <ArrowRight size={14} /></span>
+                  </div>
+                  <div className="product-info">
+                    <span className="product-brand">{p.brand} · {p.category}</span>
+                    <button className="product-name" onClick={() => setSelected(p)}>{p.name}</button>
+                    <div className="product-rating"><span><Star size={13} fill="currentColor" /> {p.rating.toFixed(1)}</span><small>({p.reviews.toLocaleString('en-IN')} reviews)</small></div>
+                    <div className="product-price-row"><strong>{money(p.price)}</strong><del>{money(p.oldPrice)}</del><span>{discount}% off</span></div>
+                    <button className="add-button" onClick={() => addToCart(p)}><Plus size={16} /> Add to cart</button>
+                  </div>
+                </article>
+              })}
+            </div>
+          ) : <div className="empty-state"><Search size={30} /><h3>No products found</h3><p>Try another keyword or choose a different category.</p><button className="button-primary" onClick={() => { setSearch(''); setCategory('All') }}>Clear filters</button></div>}
+        </section>
+
+        <section className="promo-section section-shell" id="deals">
+          <div className="promo-main"><img src={photo('photo-1592899677977-9c10ca588bbd', 1200)} alt="Premium smartphone" loading="lazy" /><div className="promo-overlay" /><div className="promo-copy"><span>SMARTPHONE SPOTLIGHT</span><h2>A brighter way<br />to stay connected.</h2><p>Explore selected smartphones and everyday essentials.</p><button onClick={() => goToProducts('Smartphones')}>Shop smartphones <ArrowRight size={16} /></button></div></div>
+          <div className="promo-stack">
+            <div className="promo-small promo-laptop"><img src={photo('photo-1496181133206-80ce9b88a853', 900)} alt="Laptop collection" loading="lazy" /><div><span>THE LAPTOP EDIT</span><h3>Power through<br />what’s next.</h3><button onClick={() => goToProducts('Laptops')}>Explore laptops <ArrowRight size={14} /></button></div></div>
+            <div className="promo-small promo-audio"><img src={photo('photo-1505740420928-5e560c06d30e', 900)} alt="Audio collection" loading="lazy" /><div><span>PREMIUM AUDIO</span><h3>Find your<br />own frequency.</h3><button onClick={() => goToProducts('Audio')}>Shop audio <ArrowRight size={14} /></button></div></div>
+          </div>
+        </section>
+
+        <section className="benefit-section section-shell" id="about">
+          <div className="section-heading centered"><div><span className="section-kicker">THE DETAILS MATTER</span><h2>A smarter way to shop</h2><p>Great technology deserves a great shopping experience.</p></div></div>
+          <div className="benefit-grid">
+            <div><span><ShieldCheck /></span><strong>Shop with confidence</strong><p>Clear product information and a customer-first experience.</p></div>
+            <div><span><Truck /></span><strong>Delivery that works for you</strong><p>Convenient delivery options and order updates.</p></div>
+            <div><span><Headphones /></span><strong>Here when you need us</strong><p>Helpful support for questions before and after purchase.</p></div>
+          </div>
+        </section>
+
+        <section className="newsletter-section">
+          <div className="newsletter-inner"><div><span className="section-kicker">THE LATEST FROM SAMEEDOPS</span><h2>Good tech news.<br /><em>Delivered to your inbox.</em></h2><p>Sign up for product launches, curated picks and occasional offers.</p></div><form onSubmit={(e) => { e.preventDefault(); notify('Thanks for subscribing to SameedOps updates'); (e.currentTarget as HTMLFormElement).reset() }}><Mail size={19} /><input type="email" placeholder="Enter your email address" required aria-label="Email address" /><button type="submit">Subscribe <ArrowRight size={16} /></button></form></div>
+        </section>
+      </main>
+
+      <footer className="site-footer">
+        <div className="footer-main"><div className="footer-brand"><a className="brand" href="#"><span className="brand-mark">S</span><span>Sameed<span className="brand-blue">Ops</span></span></a><p>Discover technology that helps you work, create and live better.</p><div className="footer-social"><span>in</span><span>f</span><span>◎</span></div></div><div><strong>Explore</strong><a href="#products">Shop all</a><a href="#categories">Categories</a><a href="#deals">Featured deals</a></div><div><strong>Customer care</strong><a href="#about">Why SameedOps</a><a href="mailto:support@sameedops.example">Contact support</a><a href="#about">Shipping information</a></div><div><strong>My account</strong><button onClick={() => notify('Account features will be connected in a later milestone')}>Sign in</button><button onClick={() => setCartOpen(true)}>Shopping cart</button><button onClick={() => notify(wishlist.length + ' saved item(s)')}>Wishlist</button></div></div>
+        <div className="footer-bottom"><span>© 2026 SameedOps. Built with modern technology.</span><span>Demo storefront · No live payments</span></div>
+      </footer>
+
+      {cartOpen && <div className="drawer-backdrop" onClick={() => setCartOpen(false)}><aside className="cart-drawer" onClick={(e) => e.stopPropagation()}><div className="drawer-head"><div><span className="section-kicker">YOUR SELECTION</span><h2>Shopping cart <small>({cartCount})</small></h2></div><button className="icon-button" aria-label="Close cart" onClick={() => setCartOpen(false)}><X /></button></div>{cartItems.length ? <><div className="cart-lines">{cartItems.map((item) => <div className="cart-line" key={item.id}><img src={item.image} alt={item.name} /><div className="cart-line-info"><strong>{item.name}</strong><span>{money(item.price)}</span><div className="quantity-control"><button aria-label="Decrease quantity" onClick={() => changeQuantity(item.id, -1)}><Minus size={13} /></button><b>{item.quantity}</b><button aria-label="Increase quantity" onClick={() => changeQuantity(item.id, 1)}><Plus size={13} /></button></div></div><button className="remove-line" aria-label="Remove item" onClick={() => changeQuantity(item.id, -item.quantity)}><Trash2 size={16} /></button></div>)}</div><div className="drawer-total"><div><span>Subtotal</span><strong>{money(cartTotal)}</strong></div><small>Shipping and taxes are calculated at checkout.</small><button className="button-primary checkout-button" onClick={() => { notify('Demo checkout only — no payment will be collected'); setCartOpen(false) }}>Continue to demo checkout <ArrowRight size={17} /></button><button className="continue-button" onClick={() => setCartOpen(false)}>Continue shopping</button></div></> : <div className="cart-empty"><ShoppingBag size={42} /><h3>Your cart is waiting</h3><p>Add something you love and it will appear here.</p><button className="button-primary" onClick={() => setCartOpen(false)}>Explore products</button></div>}</aside></div>}
+
+      {selected && <div className="modal-backdrop" onClick={() => setSelected(null)}><section className="product-modal" onClick={(e) => e.stopPropagation()}><button className="modal-close icon-button" aria-label="Close details" onClick={() => setSelected(null)}><X /></button><img src={selected.image} alt={selected.name} /><div className="modal-copy"><span className="product-brand">{selected.brand} · {selected.category}</span><h2>{selected.name}</h2><div className="product-rating"><span><Star size={14} fill="currentColor" /> {selected.rating.toFixed(1)}</span><small>{selected.reviews.toLocaleString('en-IN')} customer reviews</small></div><p>{selected.description}</p><strong className="modal-price">{money(selected.price)}</strong><del>{money(selected.oldPrice)}</del><button className="button-primary" onClick={() => { addToCart(selected); setSelected(null) }}>Add to cart <ShoppingBag size={17} /></button><small className="demo-note"><ShieldCheck size={14} /> Demo catalogue item · availability is illustrative</small></div></section></div>}
+
+      {toast && <div className="toast-message"><Check size={17} />{toast}</div>}
+      <button className="floating-cart" aria-label="Open shopping cart" onClick={() => setCartOpen(true)}><ShoppingBag size={19} /><span>{cartCount}</span></button>
+    </div>
+  )
+}
+
+export default App
