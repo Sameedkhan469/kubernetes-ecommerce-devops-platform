@@ -1,0 +1,58 @@
+name: sameedops-local-infrastructure
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: sameedops-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sameedops}
+      POSTGRES_USER: ${POSTGRES_USER:-sameedops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-local-dev-password}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - sameedops-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sameedops} -d ${POSTGRES_DB:-sameedops}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: sameedops-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - sameedops-redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: sameedops-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-sameedops}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-change-this-local-dev-password}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - sameedops-rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  sameedops-postgres-data:
+  sameedops-redis-data:
+  sameedops-rabbitmq-data:
