@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight, Check, ChevronDown, ChevronRight, Heart, Menu, Minus,
   PackageCheck, Plus, Search, ShieldCheck, ShoppingBag, Star, Truck,
@@ -57,9 +57,17 @@ function App() {
   const [category, setCategory] = useState('All')
   const [sort, setSort] = useState('featured')
   const [cart, setCart] = useState<Record<string, number>>({})
-  const [wishlist, setWishlist] = useState<string[]>([])
+  const [wishlist, setWishlist] = useState<string[]>(() => {
+    try {
+      const saved = window.localStorage.getItem('sameedops-wishlist')
+      return saved ? (JSON.parse(saved) as string[]) : []
+    } catch {
+      return []
+    }
+  })
   const [cartOpen, setCartOpen] = useState(false)
   const [fullCartOpen, setFullCartOpen] = useState(false)
+  const [fullWishlistOpen, setFullWishlistOpen] = useState(false)
   const [fullShopOpen, setFullShopOpen] = useState(false)
   const [shopBrands, setShopBrands] = useState<string[]>([])
   const [shopMaxPrice, setShopMaxPrice] = useState(150000)
@@ -75,6 +83,12 @@ function App() {
     [cart],
   )
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
+
+  useEffect(() => {
+    window.localStorage.setItem('sameedops-wishlist', JSON.stringify(wishlist))
+  }, [wishlist])
+
+  const wishlistProducts = products.filter((product) => wishlist.includes(product.id))
   const cartTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
 
 
@@ -147,11 +161,21 @@ function App() {
     notify(exists ? 'Removed from wishlist' : 'Saved to your wishlist')
   }
 
+  function openWishlist() {
+    setFullWishlistOpen(true)
+    setFullShopOpen(false)
+    setFullCartOpen(false)
+    setCartOpen(false)
+    setMobileOpen(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   function goToProducts(nextCategory = 'All') {
     setCategory(nextCategory)
     setShopPage(1)
     setMobileOpen(false)
     setFullCartOpen(false)
+    setFullWishlistOpen(false)
     setFullShopOpen(true)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -159,6 +183,7 @@ function App() {
   function goHome() {
     setFullShopOpen(false)
     setFullCartOpen(false)
+    setFullWishlistOpen(false)
     setCategory('All')
     setSearch('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -210,7 +235,7 @@ function App() {
         </form>
         <div className="header-actions">
           <button className="icon-button account-button" aria-label="Account" onClick={() => notify('Customer accounts will be connected in the next milestone')}><CircleUserRound /></button>
-          <button className="icon-button wishlist-header" aria-label="Wishlist" onClick={() => notify(wishlist.length + ' saved item(s) in your wishlist')}><Heart />{wishlist.length > 0 && <i>{wishlist.length}</i>}</button>
+          <button className="icon-button wishlist-header" aria-label="Open wishlist" onClick={openWishlist}><Heart />{wishlist.length > 0 && <i>{wishlist.length}</i>}</button>
           <button className="icon-button cart-header" aria-label="Open cart" onClick={() => setCartOpen(true)}><ShoppingBag />{cartCount > 0 && <i>{cartCount}</i>}</button>
           <button className="icon-button mobile-menu-button" aria-label="Toggle menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X /> : <Menu />}</button>
         </div>
@@ -219,7 +244,67 @@ function App() {
 
       <main>
 
-        {fullShopOpen ? (
+        {fullWishlistOpen ? (
+          <section className="wishlist-page section-shell">
+            <div className="wishlist-page-breadcrumb">
+              <button onClick={goHome}>Home</button>
+              <ChevronRight size={13} />
+              <span>Wishlist</span>
+            </div>
+            <div className="wishlist-page-heading">
+              <div>
+                <span className="section-kicker">YOUR SAVED COLLECTION</span>
+                <h1>Wishlist</h1>
+                <p>Keep the products you love close, and add them to your cart whenever you're ready.</p>
+              </div>
+              <div className="wishlist-count-card">
+                <Heart size={19} />
+                <strong>{wishlistProducts.length}</strong>
+                <span>saved item{wishlistProducts.length === 1 ? '' : 's'}</span>
+              </div>
+            </div>
+
+            {wishlistProducts.length > 0 ? (
+              <div className="wishlist-grid">
+                {wishlistProducts.map((p) => {
+                  const discount = Math.round((1 - p.price / p.oldPrice) * 100)
+                  return (
+                    <article className="product-card wishlist-product-card" key={p.id}>
+                      <div className="product-image-wrap" onClick={() => openProduct(p)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && openProduct(p)}>
+                        {p.badge && <span className="product-badge">{p.badge}</span>}
+                        <button className="wish-button wished" aria-label={'Remove ' + p.name + ' from wishlist'} onClick={(e) => { e.stopPropagation(); toggleWishlist(p.id) }}><Heart size={17} fill="currentColor" /></button>
+                        <img src={p.image} alt={p.name} loading="lazy" />
+                        <span className="quick-view">View details <ArrowRight size={14} /></span>
+                      </div>
+                      <div className="product-info">
+                        <span className="product-brand">{p.brand} · {p.category}</span>
+                        <button className="product-name" onClick={() => openProduct(p)}>{p.name}</button>
+                        <div className="product-rating"><span><Star size={13} fill="currentColor" /> {p.rating.toFixed(1)}</span><small>({p.reviews.toLocaleString('en-IN')} reviews)</small></div>
+                        <div className="product-price-row"><strong>{money(p.price)}</strong><del>{money(p.oldPrice)}</del><span>{discount}% off</span></div>
+                        <div className="wishlist-product-actions">
+                          <button className="add-button" onClick={() => addToCart(p)}><Plus size={16} /> Add to cart</button>
+                          <button className="wishlist-remove-button" onClick={() => toggleWishlist(p.id)} aria-label={'Remove ' + p.name}><Trash2 size={15} /></button>
+                        </div>
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="wishlist-empty">
+                <span><Heart size={30} /></span>
+                <h2>Your wishlist is waiting</h2>
+                <p>Tap the heart on any product to save it here for later.</p>
+                <button className="button-primary" onClick={() => goToProducts('All')}>Explore products <ArrowRight size={16} /></button>
+              </div>
+            )}
+
+            <div className="wishlist-footer-note">
+              <ShieldCheck size={15} />
+              Saved items are stored in this browser on this device. Account syncing will be added with the User Service.
+            </div>
+          </section>
+        ) : fullShopOpen ? (
           <section className="shop-page section-shell">
             <div className="shop-page-breadcrumb"><button onClick={goHome}>Home</button><ChevronRight size={13} /><span>Shop</span>{category !== 'All' && <><ChevronRight size={13} /><strong>{category}</strong></>}</div>
             <div className="shop-page-hero">
