@@ -91,7 +91,10 @@ for (const route of serviceRoutes) {
     createProxyMiddleware({
       target: route.target,
       changeOrigin: true,
-      pathRewrite: (_path, req) => route.rewritePrefix + req.originalUrl.slice(route.prefix.length),
+      pathRewrite: (_path, req) => {
+        const originalUrl = (req as Request).originalUrl || req.url || ''
+        return route.rewritePrefix + originalUrl.slice(route.prefix.length)
+      },
       on: {
         error: (_error, _req, res) => {
           console.error(`[api-gateway] upstream error for ${route.prefix}`)
