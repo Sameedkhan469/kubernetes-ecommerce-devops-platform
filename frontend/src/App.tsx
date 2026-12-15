@@ -60,6 +60,11 @@ function App() {
   const [wishlist, setWishlist] = useState<string[]>([])
   const [cartOpen, setCartOpen] = useState(false)
   const [fullCartOpen, setFullCartOpen] = useState(false)
+  const [fullShopOpen, setFullShopOpen] = useState(false)
+  const [shopBrands, setShopBrands] = useState<string[]>([])
+  const [shopMaxPrice, setShopMaxPrice] = useState(150000)
+  const [shopMinRating, setShopMinRating] = useState('all')
+  const [shopPage, setShopPage] = useState(1)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [selected, setSelected] = useState<Product | null>(null)
   const [selectedQty, setSelectedQty] = useState(1)
@@ -71,6 +76,31 @@ function App() {
   )
   const cartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0)
   const cartTotal = cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0)
+
+
+  const brandOptions = Array.from(new Set(products.map((p) => p.brand))).sort()
+  const shopProducts = useMemo(() => {
+    let result = products.filter((p) =>
+      (category === 'All' || p.category === category) &&
+      (p.name + ' ' + p.brand + ' ' + p.category).toLowerCase().includes(search.toLowerCase()) &&
+      (shopBrands.length === 0 || shopBrands.includes(p.brand)) &&
+      p.price <= shopMaxPrice &&
+      (shopMinRating === 'all' || p.rating >= Number(shopMinRating))
+    )
+    if (sort === 'price-low') result = [...result].sort((a, b) => a.price - b.price)
+    if (sort === 'price-high') result = [...result].sort((a, b) => b.price - a.price)
+    if (sort === 'rating') result = [...result].sort((a, b) => b.rating - a.rating)
+    if (sort === 'popular') result = [...result].sort((a, b) => b.reviews - a.reviews)
+    return result
+  }, [category, search, shopBrands, shopMaxPrice, shopMinRating, sort])
+
+  const shopPageSize = 6
+  const shopPageCount = Math.max(1, Math.ceil(shopProducts.length / shopPageSize))
+  const currentShopPage = Math.min(shopPage, shopPageCount)
+  const paginatedShopProducts = shopProducts.slice(
+    (currentShopPage - 1) * shopPageSize,
+    currentShopPage * shopPageSize
+  )
 
   const visibleProducts = useMemo(() => {
     let result = products.filter((p) =>
@@ -119,8 +149,38 @@ function App() {
 
   function goToProducts(nextCategory = 'All') {
     setCategory(nextCategory)
+    setShopPage(1)
     setMobileOpen(false)
-    document.getElementById('products')?.scrollIntoView({ behavior: 'smooth' })
+    setFullCartOpen(false)
+    setFullShopOpen(true)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function goHome() {
+    setFullShopOpen(false)
+    setFullCartOpen(false)
+    setCategory('All')
+    setSearch('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function toggleShopBrand(brand: string) {
+    setShopPage(1)
+    setShopBrands((current) =>
+      current.includes(brand)
+        ? current.filter((item) => item !== brand)
+        : [...current, brand]
+    )
+  }
+
+  function clearShopFilters() {
+    setCategory('All')
+    setSearch('')
+    setShopBrands([])
+    setShopMaxPrice(150000)
+    setShopMinRating('all')
+    setSort('featured')
+    setShopPage(1)
   }
 
   return (
@@ -137,11 +197,11 @@ function App() {
           <span>Sameed<span className="brand-blue">Ops</span></span>
         </a>
         <nav className="desktop-nav" aria-label="Main navigation">
-          <a className="active" href="#">Home</a>
-          <a href="#products" onClick={() => setCategory('All')}>Shop</a>
-          <a href="#categories">Categories</a>
-          <a href="#deals">Deals</a>
-          <a href="#about">About</a>
+          <button className={!fullShopOpen && !fullCartOpen ? 'active' : ''} onClick={goHome}>Home</button>
+          <button className={fullShopOpen ? 'active' : ''} onClick={() => goToProducts('All')}>Shop</button>
+          <button onClick={() => goToProducts('All')}>Categories</button>
+          <button onClick={() => goToProducts('All')}>Deals</button>
+          <button onClick={goHome}>About</button>
         </nav>
         <form className="search-box" onSubmit={(e) => { e.preventDefault(); goToProducts() }}>
           <Search size={18} />
@@ -158,7 +218,94 @@ function App() {
       </header>
 
       <main>
-        {fullCartOpen ? (
+
+        {fullShopOpen ? (
+          <section className="shop-page section-shell">
+            <div className="shop-page-breadcrumb"><button onClick={goHome}>Home</button><ChevronRight size={13} /><span>Shop</span>{category !== 'All' && <><ChevronRight size={13} /><strong>{category}</strong></>}</div>
+            <div className="shop-page-hero">
+              <div><span className="section-kicker">THE SAMEEDOPS COLLECTION</span><h1>Find your next favorite.</h1><p>Explore thoughtfully selected technology for work, play and everything in between.</p></div>
+              <div className="shop-page-hero-stat"><strong>12</strong><span>Curated products<br />in our demo catalogue</span></div>
+            </div>
+
+            <div className="shop-layout">
+              <aside className="shop-filters">
+                <div className="shop-filter-heading"><h2>Filters</h2><button onClick={clearShopFilters}>Clear all</button></div>
+                <div className="shop-filter-group">
+                  <h3>Categories</h3>
+                  <div className="shop-category-options">
+                    <button className={category === 'All' ? 'selected' : ''} onClick={() => { setCategory('All'); setShopPage(1) }}>All products <span>{products.length}</span></button>
+                    {categories.map((item) => <button key={item.name} className={category === item.name ? 'selected' : ''} onClick={() => { setCategory(item.name); setShopPage(1) }}>{item.name}<span>{products.filter((p) => p.category === item.name).length}</span></button>)}
+                  </div>
+                </div>
+                <div className="shop-filter-group">
+                  <h3>Brand</h3>
+                  <div className="shop-checkbox-list">
+                    {brandOptions.map((brand) => <label key={brand}><input type="checkbox" checked={shopBrands.includes(brand)} onChange={() => toggleShopBrand(brand)} /><span>{brand}</span><small>{products.filter((p) => p.brand === brand).length}</small></label>)}
+                  </div>
+                </div>
+                <div className="shop-filter-group">
+                  <div className="shop-filter-label"><h3>Maximum price</h3><strong>{money(shopMaxPrice)}</strong></div>
+                  <input className="shop-price-range" type="range" min="3000" max="150000" step="1000" value={shopMaxPrice} onChange={(e) => { setShopMaxPrice(Number(e.target.value)); setShopPage(1) }} aria-label="Maximum product price" />
+                  <div className="shop-range-labels"><span>{money(3000)}</span><span>{money(150000)}</span></div>
+                </div>
+                <div className="shop-filter-group">
+                  <h3>Customer rating</h3>
+                  <select className="shop-rating-select" value={shopMinRating} onChange={(e) => { setShopMinRating(e.target.value); setShopPage(1) }}>
+                    <option value="all">All ratings</option>
+                    <option value="4">4 stars & above</option>
+                    <option value="4.5">4.5 stars & above</option>
+                    <option value="4.7">4.7 stars & above</option>
+                  </select>
+                </div>
+                <div className="shop-filter-note"><ShieldCheck size={15} /><span>Filters apply to the demonstration product catalogue.</span></div>
+              </aside>
+
+              <div className="shop-results">
+                <div className="shop-results-heading">
+                  <div><span className="section-kicker">BROWSE & DISCOVER</span><h2>{category === 'All' ? 'All products' : category}</h2><p>{shopProducts.length} matching product{shopProducts.length === 1 ? '' : 's'}</p></div>
+                  <label className="sort-control"><SlidersHorizontal size={16} /><span>Sort</span><select value={sort} onChange={(e) => { setSort(e.target.value); setShopPage(1) }}><option value="featured">Featured</option><option value="popular">Most popular</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option><option value="rating">Top rated</option></select><ChevronDown size={14} /></label>
+                </div>
+                <div className="shop-active-filters">
+                  {category !== 'All' && <button onClick={() => { setCategory('All'); setShopPage(1) }}>{category} <X size={12} /></button>}
+                  {shopBrands.map((brand) => <button key={brand} onClick={() => toggleShopBrand(brand)}>{brand} <X size={12} /></button>)}
+                  {search && <button onClick={() => { setSearch(''); setShopPage(1) }}>Search: {search} <X size={12} /></button>}
+                  {(category !== 'All' || shopBrands.length > 0 || search || shopMaxPrice < 150000 || shopMinRating !== 'all') && <button className="clear-active-filters" onClick={clearShopFilters}>Clear filters</button>}
+                </div>
+                {paginatedShopProducts.length > 0 ? (
+                  <>
+                    <div className="shop-product-grid">
+                      {paginatedShopProducts.map((p) => {
+                        const discount = Math.round((1 - p.price / p.oldPrice) * 100)
+                        const wished = wishlist.includes(p.id)
+                        return <article className="product-card" key={p.id}>
+                          <div className="product-image-wrap" onClick={() => openProduct(p)} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && openProduct(p)}>
+                            {p.badge && <span className="product-badge">{p.badge}</span>}
+                            <button className={'wish-button' + (wished ? ' wished' : '')} aria-label={wished ? 'Remove from wishlist' : 'Add to wishlist'} onClick={(e) => { e.stopPropagation(); toggleWishlist(p.id) }}><Heart size={17} fill={wished ? 'currentColor' : 'none'} /></button>
+                            <img src={p.image} alt={p.name} loading="lazy" />
+                            <span className="quick-view">View details <ArrowRight size={14} /></span>
+                          </div>
+                          <div className="product-info">
+                            <span className="product-brand">{p.brand} · {p.category}</span>
+                            <button className="product-name" onClick={() => openProduct(p)}>{p.name}</button>
+                            <div className="product-rating"><span><Star size={13} fill="currentColor" /> {p.rating.toFixed(1)}</span><small>({p.reviews.toLocaleString('en-IN')} reviews)</small></div>
+                            <div className="product-price-row"><strong>{money(p.price)}</strong><del>{money(p.oldPrice)}</del><span>{discount}% off</span></div>
+                            <button className="add-button" onClick={() => addToCart(p)}><Plus size={16} /> Add to cart</button>
+                          </div>
+                        </article>
+                      })}
+                    </div>
+                    <div className="shop-pagination">
+                      <span>Showing {(currentShopPage - 1) * shopPageSize + 1}–{Math.min(currentShopPage * shopPageSize, shopProducts.length)} of {shopProducts.length}</span>
+                      <div><button disabled={currentShopPage === 1} onClick={() => { setShopPage((p) => Math.max(1, p - 1)); window.scrollTo({top: 0, behavior: 'smooth'}) }}>Previous</button>{Array.from({length: shopPageCount}, (_, index) => index + 1).map((page) => <button key={page} className={currentShopPage === page ? 'page-active' : ''} onClick={() => { setShopPage(page); window.scrollTo({top: 0, behavior: 'smooth'}) }}>{page}</button>)}<button disabled={currentShopPage === shopPageCount} onClick={() => { setShopPage((p) => Math.min(shopPageCount, p + 1)); window.scrollTo({top: 0, behavior: 'smooth'}) }}>Next</button></div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="empty-state"><Search size={30} /><h3>No matching products</h3><p>Try changing your category, brand or price filters.</p><button className="button-primary" onClick={clearShopFilters}>Clear all filters</button></div>
+                )}
+              </div>
+            </div>
+          </section>
+        ) : fullCartOpen ? (
           <section className="cart-page section-shell">
             <div className="cart-page-heading">
               <div>
