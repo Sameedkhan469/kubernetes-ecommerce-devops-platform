@@ -34,51 +34,75 @@ Compose starts PostgreSQL, API Gateway and all six backend services. Host servic
 
 Stop the backend stack with docker compose down. Do not add -v if you want to retain the PostgreSQL volume.
 
-## Kubernetes deployment
+## Kubernetes deployment (local Kind cluster)
 
-Prerequisites: a cluster with a default StorageClass, ingress-nginx or another compatible Ingress controller, DNS, TLS certificate and images pushed to a registry accessible by the cluster.
+The repository's Kubernetes manifests are configured for local HTTP testing on the existing Kind cluster. The Ingress host is `localhost`; use port-forwarding to access it from Windows. This local profile uses `NODE_ENV=development` so HTTP-only local testing can use session cookies. Do not use these settings for a public production deployment.
 
-1. Edit k8s/configmap.yaml and k8s/ingress.yaml to use your real domain. Edit image values in k8s/apps.yaml.
-2. Apply namespace and configuration:
+Prerequisites: a Kubernetes cluster with a default StorageClass and an NGINX Ingress controller. This project has been tested at the manifest/build level; run the commands below to validate it on your cluster.
 
-~~~bash
+1. Pull the latest repository changes and apply namespace and configuration:
+
+~~~powershell
+git pull origin main
 kubectl apply -f k8s/namespace.yaml
 kubectl apply -f k8s/configmap.yaml
 ~~~
 
-3. Create a Kubernetes Secret using your own values. Never commit this Secret:
+2. Create private Kubernetes credentials. Generate your own values and do not commit them:
 
-~~~bash
-kubectl create secret generic sameedops-secrets -n sameedops --from-literal=postgres-password='REPLACE_WITH_A_LONG_RANDOM_PASSWORD' --from-literal=session-secret='REPLACE_WITH_A_PRIVATE_RANDOM_VALUE_AT_LEAST_32_CHARACTERS' --from-literal=service-auth-token='REPLACE_WITH_A_DIFFERENT_PRIVATE_RANDOM_TOKEN'
+~~~powershell
+$postgresPassword = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
+$sessionSecret = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
+$serviceAuthToken = [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
+kubectl create secret generic sameedops-secrets -n sameedops --from-literal="postgres-password=$postgresPassword" --from-literal="session-secret=$sessionSecret" --from-literal="service-auth-token=$serviceAuthToken"
 ~~~
 
-4. Deploy PostgreSQL and wait until it is ready:
+3. Deploy PostgreSQL and wait for its persistent volume and pod:
 
-~~~bash
+~~~powershell
 kubectl apply -f k8s/postgres.yaml
 kubectl rollout status statefulset/postgres -n sameedops
 ~~~
 
-5. Apply application deployments and services:
+4. Deploy the API Gateway, six microservices and frontend:
 
-~~~bash
+~~~powershell
 kubectl apply -f k8s/apps.yaml
+kubectl rollout status deployment/api-gateway -n sameedops
+kubectl rollout status deployment/user-service -n sameedops
+kubectl rollout status deployment/product-service -n sameedops
+kubectl rollout status deployment/order-service -n sameedops
+kubectl rollout status deployment/payment-service -n sameedops
+kubectl rollout status deployment/inventory-service -n sameedops
+kubectl rollout status deployment/notification-service -n sameedops
+kubectl rollout status deployment/frontend -n sameedops
 ~~~
 
-6. Create the TLS secret and apply Ingress:
+5. Apply the local Ingress:
 
-~~~bash
-kubectl create secret tls sameedops-tls -n sameedops --cert=path/to/tls.crt --key=path/to/tls.key
+~~~powershell
 kubectl apply -f k8s/ingress.yaml
+kubectl get ingress -n sameedops
 ~~~
 
-7. Verify:
+6. In a separate PowerShell terminal, check the controller Service name and port-forward it:
 
-~~~bash
-kubectl get pods,services,ingress -n sameedops
+~~~powershell
+kubectl get services -n ingress-nginx
+kubectl port-forward -n ingress-nginx service/ingress-nginx-controller 8080:80
 ~~~
 
-Install/configure the Ingress controller separately if your cluster does not already have one. The TLS secret is required for the HTTPS host in the Ingress template.
+If the controller Service has a different name, use that exact name in the port-forward command. Keep this terminal open and browse to `http://localhost:8080`.
+
+7. Verify the deployed resources:
+
+~~~powershell
+kubectl get pods,services,ingress,pvc -n sameedops
+~~~
+
+## Moving from local testing to public production
+
+Before exposing the application publicly, change `NODE_ENV` to `production`, set `CORS_ORIGIN` to the real HTTPS frontend origin, configure a real DNS hostname in `k8s/ingress.yaml`, provision a trusted TLS certificate and its Kubernetes TLS Secret, and enable the Ingress TLS section. Do not use the local HTTP cookie configuration on a public site.
 
 ## Operational notes
 

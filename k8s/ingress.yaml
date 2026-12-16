@@ -7,12 +7,8 @@ metadata:
     nginx.ingress.kubernetes.io/proxy-body-size: "1m"
 spec:
   ingressClassName: nginx
-  tls:
-    - hosts:
-        - sameedops.example.com
-      secretName: sameedops-tls
   rules:
-    - host: sameedops.example.com
+    - host: localhost
       http:
         paths:
           - path: /api
