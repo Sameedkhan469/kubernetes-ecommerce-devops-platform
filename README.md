@@ -19,16 +19,16 @@ The microservices are separate services inside the backend, not a fourth applica
 - Responsive e-commerce storefront
 - Product catalogue, search, category/brand/price/rating filters and sorting
 - Product details, cart and wishlist
-- Customer account, profile, saved address and order-history prototype
-- Demo checkout, order confirmation and admin preview
-- Browser-local demo state; customer accounts and orders are not connected to backend persistence yet
+- Customer registration/login, profile and saved addresses connected to the User Service
+- PostgreSQL-backed server sessions via HTTP-only cookies
+- Demo order history, checkout, order confirmation and admin preview remain browser-local
 
 ### Backend
 - API Gateway built with Node.js, TypeScript and Express
 - User Service implemented with registration, login/logout, profile and address APIs
 - Server-side login sessions stored in PostgreSQL; no JWT
 - Password hashing with bcrypt, input validation, login rate limiting and HTTP-only session cookies
-- PostgreSQL `user_service` schema for customer and address records
+- PostgreSQL `user_service` schema for customer, address and session records
 - Gateway routes prepared for Product, Order, Payment, Inventory and Notification services
 - Payment remains a demo-only integration boundary; no real payment information is collected or processed
 
@@ -52,6 +52,8 @@ The microservices are separate services inside the backend, not a fourth applica
 For this learning project, all services use one local PostgreSQL server with service-owned schemas. Each service must access only its own schema; other services obtain data through that service's API. A production deployment can move services to separate database instances later.
 
 ## Run the frontend
+
+Copy `frontend/.env.example` to `frontend/.env.local`, then:
 
 ```bash
 cd frontend
@@ -91,11 +93,11 @@ Gateway health: `http://localhost:4000/health`
 
 User Service health: `http://localhost:4001/health`
 
-User endpoints are exposed through `http://localhost:4000/api/users`. The frontend must send browser requests with `credentials: 'include'` to use the session cookie. Other business service routes will return HTTP 503 until those services are implemented.
+User endpoints are exposed through `http://localhost:4000/api/users`. The frontend sends browser requests with `credentials: 'include'` to use the session cookie. Other business service routes return HTTP 503 until those services are implemented.
 
 ## CI
 
-GitHub Actions builds the API Gateway and implemented User Service TypeScript projects. See the Actions tab for build results.
+GitHub Actions builds the frontend, API Gateway and implemented User Service TypeScript projects. See the Actions tab for build results.
 
 ## Development branch
 
