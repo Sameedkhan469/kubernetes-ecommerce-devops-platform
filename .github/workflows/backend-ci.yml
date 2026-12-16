@@ -11,7 +11,7 @@ on:
       - ".github/workflows/backend-ci.yml"
 
 jobs:
-  gateway-build:
+  backend-build:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -24,9 +24,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
 
       - name: Install workspace dependencies
         run: npm install
 
-      - name: Build API Gateway
-        run: npm run build:gateway
+      - name: Build API Gateway and implemented microservices
+        run: npm run build

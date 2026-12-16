@@ -21,16 +21,16 @@ The microservices are separate services inside the backend, not a fourth applica
 - Product details, cart and wishlist
 - Customer account, profile, saved address and order-history prototype
 - Demo checkout, order confirmation and admin preview
-- Browser-local demo state; not connected to secure backend persistence yet
+- Browser-local demo state; customer accounts and orders are not connected to backend persistence yet
 
-### Backend foundation
+### Backend
 - API Gateway built with Node.js, TypeScript and Express
-- Routes prepared for User, Product, Order, Payment, Inventory and Notification services
-- CORS, Helmet security headers, request logging and rate limiting
-- Backend service communication will use HTTP APIs
-- PostgreSQL is the only application data store and local infrastructure dependency
-
-The downstream microservices' business APIs, database schemas and integration tests are the next backend implementation milestones. Payment is a demo-only integration boundary; no real payment information is collected or processed.
+- User Service implemented with registration, login/logout, profile and address APIs
+- Server-side login sessions stored in PostgreSQL; no JWT
+- Password hashing with bcrypt, input validation, login rate limiting and HTTP-only session cookies
+- PostgreSQL `user_service` schema for customer and address records
+- Gateway routes prepared for Product, Order, Payment, Inventory and Notification services
+- Payment remains a demo-only integration boundary; no real payment information is collected or processed
 
 ## Technology stack
 
@@ -49,7 +49,7 @@ The downstream microservices' business APIs, database schemas and integration te
 | GitOps | ArgoCD |
 | Monitoring | Prometheus and Grafana |
 
-For this learning project, all services use one local PostgreSQL server with service-owned schemas. This keeps local setup simple while maintaining clear ownership boundaries. Each service must access only its own schema; other services obtain data through that service's API. A production deployment can move services to separate database instances later.
+For this learning project, all services use one local PostgreSQL server with service-owned schemas. Each service must access only its own schema; other services obtain data through that service's API. A production deployment can move services to separate database instances later.
 
 ## Run the frontend
 
@@ -61,25 +61,41 @@ npm run dev
 
 ## Run the backend and database
 
-```bash
-cd backend
-```
+Open a terminal in `backend/`. Copy `.env.example` to `.env` and set a private `SESSION_SECRET` with at least 32 characters.
 
-Copy `.env.example` to `.env`, review the local development values, then start PostgreSQL:
+Start PostgreSQL:
 
 ```bash
 docker compose up -d
+```
+
+Install backend workspace dependencies:
+
+```bash
 npm install
+```
+
+Start the API Gateway in one terminal:
+
+```bash
 npm run dev:gateway
 ```
 
-Check the gateway at `http://localhost:4000/health`.
+Start the User Service in a second terminal:
 
-The gateway's health endpoint checks the gateway process only. Downstream routes return HTTP 503 until their respective service processes are implemented and started.
+```bash
+npm run dev:user
+```
+
+Gateway health: `http://localhost:4000/health`
+
+User Service health: `http://localhost:4001/health`
+
+User endpoints are exposed through `http://localhost:4000/api/users`. The frontend must send browser requests with `credentials: 'include'` to use the session cookie. Other business service routes will return HTTP 503 until those services are implemented.
 
 ## CI
 
-GitHub Actions workflows build the frontend and the API Gateway TypeScript project. See the Actions tab for build results.
+GitHub Actions builds the API Gateway and implemented User Service TypeScript projects. See the Actions tab for build results.
 
 ## Development branch
 
