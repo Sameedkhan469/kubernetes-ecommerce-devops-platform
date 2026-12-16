@@ -1,104 +1,68 @@
-# SameedOps – E-Commerce Microservices Platform
+# SameedOps — E-Commerce Microservices Platform
 
-SameedOps is a cloud-native e-commerce portfolio project built to demonstrate full-stack engineering and DevOps practices.
+SameedOps is a learning and portfolio project demonstrating an e-commerce storefront backed by independently deployable Node.js microservices.
 
-**Project owner:** Sameed Khan
+## Architecture
 
-## Architecture: three main parts
+The project has three top-level parts: **Frontend**, **Backend** and **PostgreSQL**. The backend contains an API Gateway and six business services. See docs/architecture.md.
 
-1. **Frontend** — React + TypeScript storefront used by customers and administrators.
-2. **Backend** — Node.js + TypeScript microservices behind one API Gateway.
-3. **Database** — PostgreSQL for persistent application data.
-
-The microservices are separate services inside the backend, not a fourth application layer. The frontend calls the API Gateway; the gateway forwards each request to the appropriate backend service. Backend services own their data areas in PostgreSQL.
-
-## Current implementation status
+## Current capabilities
 
 ### Frontend
-- React + TypeScript + Vite
-- Responsive e-commerce storefront
-- Product catalogue, search, category/brand/price/rating filters and sorting
-- Product details, cart and wishlist
-- Customer registration/login, profile and saved addresses connected to the User Service
-- PostgreSQL-backed server sessions via HTTP-only cookies
-- Demo order history, checkout, order confirmation and admin preview remain browser-local
+- Responsive React + TypeScript storefront with search, categories, filters, sorting, cart and wishlist.
+- Customer registration/login, profiles and saved addresses use backend APIs and PostgreSQL.
+- Product catalogue loads from Product Service.
+- Checkout creates backend orders and order history is retrieved from PostgreSQL.
 
 ### Backend
-- API Gateway built with Node.js, TypeScript and Express
-- User Service implemented with registration, login/logout, profile and address APIs
-- Server-side login sessions stored in PostgreSQL; no JWT
-- Password hashing with bcrypt, input validation, login rate limiting and HTTP-only session cookies
-- PostgreSQL `user_service` schema for customer, address and session records
-- Gateway routes prepared for Product, Order, Payment, Inventory and Notification services
-- Payment remains a demo-only integration boundary; no real payment information is collected or processed
+- API Gateway with CORS, security headers, rate limiting and service routing.
+- User Service: bcrypt password hashing, PostgreSQL-backed HTTP-only sessions, profiles and addresses.
+- Product Service: seeded product catalogue, lookup, search and pagination.
+- Inventory Service: stock lookup and transactional reservations.
+- Order Service: authenticated checkout, server-side pricing and persistent order history.
+- Payment Service: demo payment attempts only; no real payments.
+- Notification Service: in-app notification persistence.
 
-## Technology stack
+## Local development
 
-| Part | Technology |
-|---|---|
-| Frontend | React, TypeScript, Vite |
-| Backend | Node.js, TypeScript, Express |
-| Backend request entry | API Gateway |
-| Microservices | User, Product, Order, Payment, Inventory, Notification |
-| Service communication | HTTP / REST |
-| Database | PostgreSQL |
-| Local containers | Docker |
-| Orchestration | Kubernetes / AWS EKS |
-| Infrastructure as Code | Terraform |
-| CI/CD | GitHub Actions |
-| GitOps | ArgoCD |
-| Monitoring | Prometheus and Grafana |
+Copy backend/.env.example to backend/.env. Set a private SESSION_SECRET (at least 32 characters) and a private SERVICE_AUTH_TOKEN.
 
-For this learning project, all services use one local PostgreSQL server with service-owned schemas. Each service must access only its own schema; other services obtain data through that service's API. A production deployment can move services to separate database instances later.
+~~~bash
+cd backend
+docker compose up -d
+npm install
+~~~
 
-## Run the frontend
+Run each backend service in a separate terminal from backend/:
 
-Copy `frontend/.env.example` to `frontend/.env.local`, then:
+~~~bash
+npm run dev:gateway
+npm run dev:user
+npm run dev:product
+npm run dev:order
+npm run dev:payment
+npm run dev:inventory
+npm run dev:notification
+~~~
 
-```bash
+For the frontend, copy frontend/.env.example to frontend/.env.local, then run:
+
+~~~bash
 cd frontend
 npm install
 npm run dev
-```
+~~~
 
-## Run the backend and database
+Open http://localhost:5173. The frontend calls http://localhost:4000/api.
 
-Open a terminal in `backend/`. Copy `.env.example` to `.env` and set a private `SESSION_SECRET` with at least 32 characters.
+## Health checks
 
-Start PostgreSQL:
+Gateway: http://localhost:4000/health. Microservices: ports 4001–4006 at /health.
 
-```bash
-docker compose up -d
-```
+## Demo boundaries
 
-Install backend workspace dependencies:
-
-```bash
-npm install
-```
-
-Start the API Gateway in one terminal:
-
-```bash
-npm run dev:gateway
-```
-
-Start the User Service in a second terminal:
-
-```bash
-npm run dev:user
-```
-
-Gateway health: `http://localhost:4000/health`
-
-User Service health: `http://localhost:4001/health`
-
-User endpoints are exposed through `http://localhost:4000/api/users`. The frontend sends browser requests with `credentials: 'include'` to use the session cookie. Other business service routes return HTTP 503 until those services are implemented.
+The payment service records Cash on Delivery and demo online-payment attempts only. No payment provider is contacted and no card, CVV, banking or UPI credentials are collected. Notifications are in-app database records; SMTP/SMS delivery is not configured. The admin preview is not a production admin console. Configure HTTPS, private deployment secrets, restricted internal networking and a reviewed payment provider before real commerce use.
 
 ## CI
 
-GitHub Actions builds the frontend, API Gateway and implemented User Service TypeScript projects. See the Actions tab for build results.
-
-## Development branch
-
-All ongoing project development is committed directly to `main`.
+GitHub Actions builds the frontend and all backend TypeScript workspaces.

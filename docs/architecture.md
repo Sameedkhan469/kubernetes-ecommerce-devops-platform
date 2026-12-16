@@ -1,69 +1,66 @@
 # SameedOps Architecture
 
-## Three main parts
+## Three top-level parts
+1. Frontend — React, TypeScript and Vite.
+2. Backend — API Gateway and independent Node.js/Express microservices.
+3. Database — PostgreSQL, with a schema owned by each service.
 
-SameedOps has only three top-level parts:
+## Request flow
 
-1. Frontend
-2. Backend (made up of microservices)
-3. PostgreSQL database
-
-The API Gateway is a component of the backend. The individual business services are also components of the backend.
-
-## High-level request flow
-
-```mermaid
+~~~mermaid
 flowchart TD
-  Browser[React Frontend] --> Gateway[Backend API Gateway]
-  Gateway --> User[User Service]
-  Gateway --> Product[Product Service]
-  Gateway --> Order[Order Service]
-  Gateway --> Payment[Payment Service]
-  Gateway --> Inventory[Inventory Service]
-  Gateway --> Notify[Notification Service]
-  User --> DB[(PostgreSQL)]
+  Browser[React Frontend] --> Gateway[API Gateway :4000]
+  Gateway --> User[User Service :4001]
+  Gateway --> Product[Product Service :4002]
+  Gateway --> Order[Order Service :4003]
+  Gateway --> Payment[Payment Service :4004]
+  Gateway --> Inventory[Inventory Service :4005]
+  Gateway --> Notify[Notification Service :4006]
+  User --> DB[(PostgreSQL :5432)]
   Product --> DB
   Order --> DB
   Payment --> DB
   Inventory --> DB
   Notify --> DB
-```
+  Order -. HTTP .-> User
+  Order -. HTTP .-> Product
+  Order -. internal HTTP .-> Inventory
+  Order -. internal HTTP .-> Payment
+  Order -. internal HTTP .-> Notify
+~~~
 
-The browser calls the API Gateway. The gateway forwards each request to the correct service. Services communicate with one another through HTTP APIs when a workflow requires it. Services do not access another service's tables directly.
-
-## Backend service responsibilities
-
+## Service responsibilities
 | Service | Responsibility |
 |---|---|
-| API Gateway | Single frontend entry point and request routing |
-| User Service | Customer registration, login, profile and saved addresses |
-| Product Service | Product catalogue, categories and product queries |
-| Order Service | Order creation, order lifecycle and order history |
-| Payment Service | Demo payment-attempt records and provider integration boundary |
-| Inventory Service | Stock availability and reservation |
-| Notification Service | Order-related customer notifications |
+| API Gateway | Single browser entry point, CORS, rate limits and routing |
+| User Service | Customers, bcrypt password hashes, server sessions and saved addresses |
+| Product Service | Product catalogue, categories, images and prices |
+| Order Service | Customer orders, item/address snapshots and order history |
+| Payment Service | Demo payment attempts and provider integration boundary |
+| Inventory Service | Stock quantities and transactional reservations |
+| Notification Service | In-app notifications and read status |
 
-## Database approach
+## Checkout flow
+1. Browser submits saved address ID, product IDs and quantities to the Gateway.
+2. Order Service verifies the session with User Service and checks address ownership.
+3. Order Service obtains authoritative product prices from Product Service and calculates delivery fees.
+4. Order Service asks Inventory Service to reserve stock.
+5. Order Service asks Payment Service to record a demo payment attempt. No payment provider is contacted.
+6. Order Service stores the order and immutable line/address snapshots in its own schema.
+7. Inventory reservation is committed and Notification Service records an in-app order notification.
+8. Customer retrieves order history through the authenticated Order Service API.
 
-- PostgreSQL is the only database technology in the initial project.
-- A single local PostgreSQL server keeps development setup straightforward.
-- Each microservice owns its own PostgreSQL schema and is responsible for that schema's tables.
-- A service must not read or write another service's tables directly. It must call the owning service's HTTP API.
-- The database is not exposed to the browser. Only backend services connect to it.
-- Separate database instances can be introduced for individual services when the project needs independent scaling or stronger isolation.
-
-## Service communication
-
-- Frontend to backend: HTTP requests to the API Gateway.
-- API Gateway to microservices: HTTP proxy requests.
-- Microservice to microservice: direct HTTP API calls where needed.
-- No message broker or cache is included in the initial architecture.
+## Database boundaries
+- PostgreSQL is the only database technology in this initial version.
+- Each service creates and owns its schema and tables.
+- The browser never connects to PostgreSQL.
+- Services do not query tables owned by another service; they use its HTTP API.
+- A single PostgreSQL server keeps local development simple.
 
 ## Local ports
-
-| Component | Local port |
+| Component | Port |
 |---|---:|
-| React + Vite | 5173 |
+| Frontend | 5173 |
 | API Gateway | 4000 |
 | User Service | 4001 |
 | Product Service | 4002 |
@@ -74,9 +71,8 @@ The browser calls the API Gateway. The gateway forwards each request to the corr
 | PostgreSQL | 5432 |
 
 ## Security boundaries
-
-- The browser must call the API Gateway, not connect directly to the database or internal services.
-- Authentication and authorization will be implemented in the backend; frontend-only account state is currently a prototype.
-- Database credentials must be kept in local environment files or deployment secrets, never committed to Git.
-- Payment card data and banking passwords must not be collected by this demo application.
-- Internal services and the database should not be publicly exposed.
+- Browser traffic goes through the Gateway.
+- User authentication uses PostgreSQL-backed HTTP-only sessions; JWT is not used.
+- Order and Notification endpoints verify sessions through User Service.
+- Internal write operations require SERVICE_AUTH_TOKEN; use a private secret in deployment.
+- The demo payment service deliberately does not collect or process card or banking credentials.

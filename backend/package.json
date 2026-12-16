@@ -1,21 +1,22 @@
 {
-  "name": "sameedops-backend",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Microservices backend workspace for SameedOps",
-  "workspaces": [
-    "services/*"
-  ],
-  "scripts": {
-    "dev:gateway": "npm run dev --workspace @sameedops/api-gateway",
-    "build:gateway": "npm run build --workspace @sameedops/api-gateway",
-    "dev:user": "npm run dev --workspace @sameedops/user-service",
-    "build:user": "npm run build --workspace @sameedops/user-service",
-    "build": "npm run build:gateway && npm run build:user"
+  "name":"sameedops-backend","version":"1.0.0","private":true,
+  "description":"Microservices backend workspace for SameedOps","workspaces":["services/*"],
+  "scripts":{
+    "dev:gateway":"npm run dev --workspace @sameedops/api-gateway",
+    "dev:user":"npm run dev --workspace @sameedops/user-service",
+    "dev:product":"npm run dev --workspace @sameedops/product-service",
+    "dev:order":"npm run dev --workspace @sameedops/order-service",
+    "dev:payment":"npm run dev --workspace @sameedops/payment-service",
+    "dev:inventory":"npm run dev --workspace @sameedops/inventory-service",
+    "dev:notification":"npm run dev --workspace @sameedops/notification-service",
+    "build:gateway":"npm run build --workspace @sameedops/api-gateway",
+    "build:user":"npm run build --workspace @sameedops/user-service",
+    "build:product":"npm run build --workspace @sameedops/product-service",
+    "build:order":"npm run build --workspace @sameedops/order-service",
+    "build:payment":"npm run build --workspace @sameedops/payment-service",
+    "build:inventory":"npm run build --workspace @sameedops/inventory-service",
+    "build:notification":"npm run build --workspace @sameedops/notification-service",
+    "build":"npm run build:gateway && npm run build:user && npm run build:product && npm run build:order && npm run build:payment && npm run build:inventory && npm run build:notification"
   },
-  "devDependencies": {
-    "@types/node": "^22.10.0",
-    "tsx": "^4.19.2",
-    "typescript": "~5.7.3"
-  }
+  "devDependencies":{"@types/node":"^22.10.0","tsx":"^4.19.2","typescript":"~5.7.3"}
 }
