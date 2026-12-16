@@ -22,7 +22,6 @@ spec:
           envFrom:
             - configMapRef:
                 name: sameedops-config
-          env:
           readinessProbe:
             httpGet:
               path: /health
@@ -490,7 +489,6 @@ spec:
           envFrom:
             - configMapRef:
                 name: sameedops-config
-          env:
           readinessProbe:
             httpGet:
               path: /health

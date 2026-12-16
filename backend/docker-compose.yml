@@ -1,17 +1,17 @@
-name: sameedops
+name: sameedops-local
 services:
   postgres:
     image: postgres:16-alpine
     container_name: sameedops-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: \${POSTGRES_DB:-sameedops}
-      POSTGRES_USER: \${POSTGRES_USER:-sameedops}
-      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-sameedops}
+      POSTGRES_USER: ${POSTGRES_USER:-sameedops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env}
     ports: ["127.0.0.1:5432:5432"]
     volumes: [sameedops-postgres-data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \${POSTGRES_USER:-sameedops} -d \${POSTGRES_DB:-sameedops}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sameedops} -d ${POSTGRES_DB:-sameedops}"]
       interval: 10s
       timeout: 5s
       retries: 10
