@@ -36,6 +36,7 @@ type Address = {
   line2: string
   city: string
   state: string
+  country: string
   postalCode: string
   isDefault: boolean
 }
@@ -81,10 +82,75 @@ type Props = {
   onToast: (message: string) => void
 }
 
-const USERS_KEY = 'sameedops-demo-users'
-const SESSION_KEY = 'sameedops-demo-session'
-const ADDRESSES_KEY = 'sameedops-demo-addresses'
 const ORDERS_KEY = 'sameedops-demo-orders'
+const API_BASE = (import.meta.env.VITE_API_GATEWAY_URL || 'http://localhost:4000').replace(/\/$/, '') + '/api'
+
+type ApiUser = {
+  id: string
+  fullName: string
+  email: string
+  phone: string | null
+  role: string
+  createdAt: string
+}
+
+type ApiAddress = {
+  id: string
+  label: string
+  fullName: string
+  phone: string
+  addressLine1: string
+  addressLine2: string | null
+  city: string
+  state: string
+  postalCode: string
+  country: string
+  isDefault: boolean
+  createdAt: string
+}
+
+async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...init.headers,
+    },
+  })
+
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) {
+    throw new Error(data.error || `Request failed with status ${response.status}`)
+  }
+  return data as T
+}
+
+function customerFromApi(value: ApiUser): Customer {
+  return {
+    id: value.id,
+    name: value.fullName,
+    email: value.email,
+    phone: value.phone || '',
+    joinedAt: value.createdAt,
+  }
+}
+
+function addressFromApi(value: ApiAddress): Address {
+  return {
+    id: value.id,
+    label: value.label,
+    fullName: value.fullName,
+    phone: value.phone,
+    line1: value.addressLine1,
+    line2: value.addressLine2 || '',
+    city: value.city,
+    state: value.state,
+    country: value.country,
+    postalCode: value.postalCode,
+    isDefault: value.isDefault,
+  }
+}
 
 function readStorage<T>(key: string, fallback: T): T {
   try {
@@ -119,6 +185,7 @@ const emptyAddress = (): Omit<Address, 'id'> => ({
   line2: '',
   city: '',
   state: '',
+  country: 'India',
   postalCode: '',
   isDefault: false,
 })
@@ -131,14 +198,12 @@ export function AccountPortal({
   onContinueShopping,
   onToast,
 }: Props) {
-  const [users, setUsers] = useState<Customer[]>(() => readStorage(USERS_KEY, []))
-  const [user, setUser] = useState<Customer | null>(() => readStorage(SESSION_KEY, null))
-  const [page, setPage] = useState<AccountPage>(() => {
-    const existingSession = readStorage<Customer | null>(SESSION_KEY, null)
-    return existingSession && initialPage === 'login' ? 'dashboard' : initialPage
-  })
-  const [addresses, setAddresses] = useState<Address[]>(() => readStorage(ADDRESSES_KEY, []))
+  const [users, setUsers] = useState<Customer[]>([])
+  const [user, setUser] = useState<Customer | null>(null)
+  const [page, setPage] = useState<AccountPage>(initialPage)
+  const [addresses, setAddresses] = useState<Address[]>([])
   const [orders, setOrders] = useState<DemoOrder[]>(() => readStorage(ORDERS_KEY, []))
+  const [sessionReady, setSessionReady] = useState(false)
   const [redirectToCheckout, setRedirectToCheckout] = useState(initialPage === 'checkout')
   const [message, setMessage] = useState('')
   const [registerForm, setRegisterForm] = useState({ name: '', email: '', phone: '', password: '', confirm: '' })
@@ -153,19 +218,45 @@ export function AccountPortal({
   const [confirmedOrder, setConfirmedOrder] = useState<DemoOrder | null>(null)
   const [adminTab, setAdminTab] = useState<'overview' | 'orders' | 'products' | 'customers'>('overview')
 
-  useEffect(() => window.localStorage.setItem(USERS_KEY, JSON.stringify(users)), [users])
-  useEffect(() => {
-    if (user) window.localStorage.setItem(SESSION_KEY, JSON.stringify(user))
-    else window.localStorage.removeItem(SESSION_KEY)
-  }, [user])
-  useEffect(() => window.localStorage.setItem(ADDRESSES_KEY, JSON.stringify(addresses)), [addresses])
   useEffect(() => window.localStorage.setItem(ORDERS_KEY, JSON.stringify(orders)), [orders])
 
   useEffect(() => {
-    if (user) {
-      setProfileForm({ name: user.name, phone: user.phone })
+    let active = true
+
+    async function restoreServerSession() {
+      try {
+        const result = await apiRequest<{ user: ApiUser }>('/users/me')
+        const restoredUser = customerFromApi(result.user)
+        const addressResult = await apiRequest<{ addresses: ApiAddress[] }>('/users/addresses')
+        if (!active) return
+
+        setUser(restoredUser)
+        setUsers([restoredUser])
+        setProfileForm({ name: restoredUser.name, phone: restoredUser.phone })
+        setAddresses(addressResult.addresses.map(addressFromApi))
+        if (initialPage === 'login') setPage('dashboard')
+      } catch {
+        if (active) {
+          setUser(null)
+          setAddresses([])
+        }
+      } finally {
+        if (active) setSessionReady(true)
+      }
     }
+
+    void restoreServerSession()
+    return () => { active = false }
+  }, [initialPage])
+
+  useEffect(() => {
+    if (user) setProfileForm({ name: user.name, phone: user.phone })
   }, [user])
+
+  async function reloadAddresses() {
+    const result = await apiRequest<{ addresses: ApiAddress[] }>('/users/addresses')
+    setAddresses(result.addresses.map(addressFromApi))
+  }
 
   const activeAddress = addresses.find((address) => address.id === selectedAddressId)
     ?? addresses.find((address) => address.isDefault)
@@ -192,7 +283,7 @@ export function AccountPortal({
     setMessage(text)
   }
 
-  function registerCustomer(event: React.FormEvent<HTMLFormElement>) {
+  async function registerCustomer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
     const name = registerForm.name.trim()
@@ -202,71 +293,99 @@ export function AccountPortal({
       return
     }
     if (registerForm.password.length < 8) {
-      setError('Use a demo passphrase with at least 8 characters.')
+      setError('Use a password with at least 8 characters.')
       return
     }
     if (registerForm.password !== registerForm.confirm) {
-      setError('The passphrases do not match.')
-      return
-    }
-    if (users.some((item) => item.email === email)) {
-      setError('An account with this email already exists. Please sign in.')
+      setError('The passwords do not match.')
       return
     }
 
-    const customer: Customer = {
-      id: 'CUS-' + Date.now().toString(36).toUpperCase(),
-      name,
-      email,
-      phone: registerForm.phone.trim(),
-      joinedAt: new Date().toISOString(),
+    try {
+      const result = await apiRequest<{ user: ApiUser }>('/users/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          fullName: name,
+          email,
+          phone: registerForm.phone.trim(),
+          password: registerForm.password,
+        }),
+      })
+      const customer = customerFromApi(result.user)
+      setUsers((current) => [...current.filter((item) => item.id !== customer.id), customer])
+      setUser(customer)
+      await reloadAddresses()
+      setRegisterForm({ name: '', email: '', phone: '', password: '', confirm: '' })
+      setMessage('')
+      setPage(redirectToCheckout ? 'checkout' : 'dashboard')
+      onToast('Your account was created successfully.')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not create your account.')
     }
-    setUsers((current) => [...current, customer])
-    setUser(customer)
-    setRegisterForm({ name: '', email: '', phone: '', password: '', confirm: '' })
-    setMessage('')
-    setPage(redirectToCheckout ? 'checkout' : 'dashboard')
-    onToast('Demo customer profile created.')
   }
 
-  function loginCustomer(event: React.FormEvent<HTMLFormElement>) {
+  async function loginCustomer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
     const email = loginForm.email.trim().toLowerCase()
     if (!email || !loginForm.password) {
-      setError('Enter your registered email and demo passphrase.')
+      setError('Enter your registered email and password.')
       return
     }
-    const customer = users.find((item) => item.email === email)
-    if (!customer) {
-      setError('No local demo account was found. Please register first.')
-      return
+
+    try {
+      const result = await apiRequest<{ user: ApiUser }>('/users/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password: loginForm.password }),
+      })
+      const customer = customerFromApi(result.user)
+      setUser(customer)
+      setUsers((current) => [...current.filter((item) => item.id !== customer.id), customer])
+      await reloadAddresses()
+      setLoginForm({ email: '', password: '' })
+      setPage(redirectToCheckout ? 'checkout' : 'dashboard')
+      onToast('Login successful.')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not sign in.')
     }
-    setUser(customer)
-    setLoginForm({ email: '', password: '' })
-    setPage(redirectToCheckout ? 'checkout' : 'dashboard')
-    onToast('Demo account opened.')
   }
 
-  function logout() {
+  async function logout() {
+    try {
+      await apiRequest<{ message: string }>('/users/logout', { method: 'POST' })
+    } catch {
+      // Clear local account state even if the session has already expired.
+    }
     setUser(null)
+    setAddresses([])
+    setUsers([])
     setPage('login')
     setRedirectToCheckout(false)
-    onToast('You have signed out of this browser session.')
+    onToast('You have signed out.')
   }
 
-  function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!user) return
-    const updated = { ...user, name: profileForm.name.trim(), phone: profileForm.phone.trim() }
-    if (!updated.name) {
+    const name = profileForm.name.trim()
+    if (!name) {
       setError('Name cannot be empty.')
       return
     }
-    setUsers((current) => current.map((item) => item.id === user.id ? updated : item))
-    setUser(updated)
-    setMessage('')
-    onToast('Profile updated on this device.')
+
+    try {
+      const result = await apiRequest<{ user: ApiUser }>('/users/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ fullName: name, phone: profileForm.phone.trim() || null }),
+      })
+      const updated = customerFromApi(result.user)
+      setUser(updated)
+      setUsers([updated])
+      setMessage('')
+      onToast('Profile updated in PostgreSQL.')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not update your profile.')
+    }
   }
 
   function openNewAddress() {
@@ -289,7 +408,7 @@ export function AccountPortal({
     setMessage('')
   }
 
-  function saveAddress(event: React.FormEvent<HTMLFormElement>) {
+  async function saveAddress(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const required = [
       addressForm.fullName, addressForm.phone, addressForm.line1,
@@ -299,37 +418,69 @@ export function AccountPortal({
       setError('Please complete all required address fields.')
       return
     }
-    const id = editingAddressId ?? 'ADDR-' + Date.now().toString(36).toUpperCase()
-    const saved: Address = { ...addressForm, id }
-    setAddresses((current) => {
-      const next = editingAddressId
-        ? current.map((item) => item.id === id ? saved : item)
-        : [...current, saved]
-      if (saved.isDefault || next.length === 1) {
-        return next.map((item) => ({ ...item, isDefault: item.id === id }))
+
+    const payload = {
+      label: addressForm.label,
+      fullName: addressForm.fullName.trim(),
+      phone: addressForm.phone.trim(),
+      addressLine1: addressForm.line1.trim(),
+      addressLine2: addressForm.line2.trim() || null,
+      city: addressForm.city.trim(),
+      state: addressForm.state.trim(),
+      postalCode: addressForm.postalCode.trim(),
+      country: addressForm.country || 'India',
+      isDefault: addressForm.isDefault,
+    }
+
+    try {
+      let saved: ApiAddress
+      if (editingAddressId) {
+        const result = await apiRequest<{ address: ApiAddress }>(`/users/addresses/${editingAddressId}`, {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        })
+        saved = result.address
+      } else {
+        const result = await apiRequest<{ address: ApiAddress }>('/users/addresses', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        })
+        saved = result.address
       }
-      return next
-    })
-    setSelectedAddressId(id)
-    setAddressEditorOpen(false)
-    setEditingAddressId(null)
-    setMessage('')
-    onToast('Address saved on this device.')
+
+      if (addressForm.isDefault && !saved.isDefault) {
+        await apiRequest('/users/addresses/' + saved.id + '/default', { method: 'PATCH' })
+      }
+      await reloadAddresses()
+      setSelectedAddressId(saved.id)
+      setAddressEditorOpen(false)
+      setEditingAddressId(null)
+      setMessage('')
+      onToast('Address saved to your account.')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not save this address.')
+    }
   }
 
-  function removeAddress(id: string) {
-    setAddresses((current) => {
-      const remaining = current.filter((item) => item.id !== id)
-      if (current.find((item) => item.id === id)?.isDefault && remaining[0]) {
-        remaining[0] = { ...remaining[0], isDefault: true }
-      }
-      return remaining
-    })
-    if (selectedAddressId === id) setSelectedAddressId('')
+  async function removeAddress(id: string) {
+    try {
+      await apiRequest('/users/addresses/' + id, { method: 'DELETE' })
+      await reloadAddresses()
+      if (selectedAddressId === id) setSelectedAddressId('')
+      onToast('Address removed.')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not remove this address.')
+    }
   }
 
-  function makeDefaultAddress(id: string) {
-    setAddresses((current) => current.map((item) => ({ ...item, isDefault: item.id === id })))
+  async function makeDefaultAddress(id: string) {
+    try {
+      await apiRequest('/users/addresses/' + id + '/default', { method: 'PATCH' })
+      await reloadAddresses()
+      onToast('Default address updated.')
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not update the default address.')
+    }
   }
 
   function placeDemoOrder(event: React.FormEvent<HTMLFormElement>) {
@@ -413,12 +564,14 @@ export function AccountPortal({
           <small>ACCOUNT CENTRE</small>
         </div>
         <div className="account-portal-top-actions">
-          <span><ShieldCheck size={14} /> Local demo mode</span>
+          <span><ShieldCheck size={14} /> Server-managed account</span>
           <button onClick={onContinueShopping}><Store size={15} /> Back to store</button>
         </div>
       </div>
 
-      {!user && page !== 'admin' ? (
+      {!sessionReady ? (
+        <div className="account-empty-block"><p>Checking your account session...</p></div>
+      ) : !user && page !== 'admin' ? (
         <div className="account-auth-wrap">
           <div className="account-auth-aside">
             <span className="section-kicker">WELCOME TO SAMEEDOPS</span>
@@ -434,7 +587,7 @@ export function AccountPortal({
             <div className="account-auth-card-head">
               <span className="section-kicker">{page === 'register' ? 'CREATE YOUR ACCOUNT' : 'CUSTOMER ACCOUNT'}</span>
               <h2>{page === 'register' ? 'Create an account' : 'Welcome back'}</h2>
-              <p>{page === 'register' ? 'Set up your local SameedOps demo profile.' : 'Sign in to your SameedOps demo profile.'}</p>
+              <p>{page === 'register' ? 'Create your customer account.' : 'Sign in to your customer account.'}</p>
             </div>
             {message && <div className="account-alert"><X size={15} />{message}</div>}
             {page === 'register' ? (
@@ -442,16 +595,16 @@ export function AccountPortal({
                 <label>Full name<input value={registerForm.name} onChange={(e) => setRegisterForm({ ...registerForm, name: e.target.value })} placeholder="Your full name" autoComplete="name" required /></label>
                 <label>Email address<input type="email" value={registerForm.email} onChange={(e) => setRegisterForm({ ...registerForm, email: e.target.value })} placeholder="you@example.com" autoComplete="email" required /></label>
                 <label>Phone number<input type="tel" value={registerForm.phone} onChange={(e) => setRegisterForm({ ...registerForm, phone: e.target.value })} placeholder="+91 98765 43210" autoComplete="tel" required /></label>
-                <label>Demo passphrase<input type="password" value={registerForm.password} onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })} placeholder="At least 8 characters" autoComplete="new-password" required /></label>
-                <label>Confirm passphrase<input type="password" value={registerForm.confirm} onChange={(e) => setRegisterForm({ ...registerForm, confirm: e.target.value })} placeholder="Enter it again" autoComplete="new-password" required /></label>
-                <p className="account-security-note"><KeyRound size={14} /> Demo only: passphrases are checked in this form but are not saved or securely authenticated. Do not enter a real password.</p>
-                <button className="account-submit" type="submit">Create demo account <ArrowRight size={16} /></button>
+                <label>Password<input type="password" value={registerForm.password} onChange={(e) => setRegisterForm({ ...registerForm, password: e.target.value })} placeholder="At least 8 characters" autoComplete="new-password" required /></label>
+                <label>Confirm password<input type="password" value={registerForm.confirm} onChange={(e) => setRegisterForm({ ...registerForm, confirm: e.target.value })} placeholder="Enter it again" autoComplete="new-password" required /></label>
+                <p className="account-security-note"><KeyRound size={14} /> The User Service stores a bcrypt password hash, never your original password.</p>
+                <button className="account-submit" type="submit">Create account <ArrowRight size={16} /></button>
               </form>
             ) : (
               <form className="account-form" onSubmit={loginCustomer}>
                 <label>Email address<input type="email" value={loginForm.email} onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })} placeholder="you@example.com" autoComplete="email" required /></label>
-                <label>Demo passphrase<input type="password" value={loginForm.password} onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })} placeholder="Any demo passphrase" autoComplete="current-password" required /></label>
-                <p className="account-security-note"><KeyRound size={14} /> Demo only: access is matched to a locally registered email. Password verification is not implemented. Never use a real password.</p>
+                <label>Password<input type="password" value={loginForm.password} onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })} placeholder="Your account password" autoComplete="current-password" required /></label>
+                <p className="account-security-note"><KeyRound size={14} /> The User Service verifies your password and restores your server-side login session.</p>
                 <button className="account-submit" type="submit">Sign in <ArrowRight size={16} /></button>
               </form>
             )}
@@ -515,7 +668,7 @@ export function AccountPortal({
           <div className="account-member-content">
             {page === 'dashboard' && (
               <>
-                <div className="account-page-heading"><div><span className="section-kicker">YOUR SAMEEDOPS SPACE</span><h1>Hello, {user?.name.split(' ')[0]}.</h1><p>Here's a quick look at your account activity on this device.</p></div><span className="account-member-chip"><BadgeCheck size={14} /> Demo member</span></div>
+                <div className="account-page-heading"><div><span className="section-kicker">YOUR SAMEEDOPS SPACE</span><h1>Hello, {user?.name.split(' ')[0]}.</h1><p>Here's a quick look at your account activity on this device.</p></div><span className="account-member-chip"><BadgeCheck size={14} /> Signed-in customer</span></div>
                 <div className="account-summary-grid">
                   <button onClick={() => setPage('orders')}><span><ClipboardList /></span><strong>{orders.length}</strong><small>My orders</small></button>
                   <button onClick={() => setPage('addresses')}><span><MapPin /></span><strong>{addresses.length}</strong><small>Saved addresses</small></button>
@@ -538,7 +691,7 @@ export function AccountPortal({
               <>
                 <div className="account-page-heading"><div><span className="section-kicker">PERSONAL INFORMATION</span><h1>My profile</h1><p>Keep your contact details up to date.</p></div></div>
                 <div className="account-panel account-form-panel">
-                  <div className="account-panel-heading"><div><h2>Profile details</h2><p>Changes are saved in this browser only.</p></div></div>
+                  <div className="account-panel-heading"><div><h2>Profile details</h2><p>Changes are saved to your customer account in PostgreSQL.</p></div></div>
                   {message && <div className="account-alert">{message}</div>}
                   <form className="account-form account-profile-form" onSubmit={saveProfile}>
                     <label>Full name<input value={profileForm.name} onChange={(e) => setProfileForm({ ...profileForm, name: e.target.value })} required /></label>
@@ -571,7 +724,7 @@ export function AccountPortal({
                 {message && <div className="account-alert">{message}</div>}
                 {addressEditorOpen && (
                   <div className="account-panel address-editor">
-                    <div className="account-panel-heading"><div><h2>{editingAddressId ? 'Edit address' : 'Add a new address'}</h2><p>Fields marked with * are required.</p></div><button className="icon-button" onClick={() => setAddressEditorOpen(false)} aria-label="Close address form"><X /></button></div>
+                    <div className="account-panel-heading"><div><h2>{editingAddressId ? 'Edit address' : 'Add a new address'}</h2><p>Address details are stored in your customer account.</p></div><button className="icon-button" onClick={() => setAddressEditorOpen(false)} aria-label="Close address form"><X /></button></div>
                     <form className="account-form address-form" onSubmit={saveAddress}>
                       <label>Address label<select value={addressForm.label} onChange={(e) => setAddressForm({ ...addressForm, label: e.target.value })}><option>Home</option><option>Work</option><option>Other</option></select></label>
                       <label>Full name *<input value={addressForm.fullName} onChange={(e) => setAddressForm({ ...addressForm, fullName: e.target.value })} required /></label>
@@ -580,6 +733,7 @@ export function AccountPortal({
                       <label className="address-wide">Address line 2<input value={addressForm.line2} onChange={(e) => setAddressForm({ ...addressForm, line2: e.target.value })} /></label>
                       <label>City *<input value={addressForm.city} onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })} required /></label>
                       <label>State *<input value={addressForm.state} onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })} required /></label>
+                      <label>Country<input value={addressForm.country} onChange={(e) => setAddressForm({ ...addressForm, country: e.target.value })} required /></label>
                       <label>PIN code *<input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} value={addressForm.postalCode} onChange={(e) => setAddressForm({ ...addressForm, postalCode: e.target.value.replace(/\D/g, '').slice(0, 6) })} required /></label>
                       <label className="address-default"><input type="checkbox" checked={addressForm.isDefault} onChange={(e) => setAddressForm({ ...addressForm, isDefault: e.target.checked })} /> Set as default address</label>
                       <div className="address-form-actions"><button className="account-submit" type="submit">Save address <Check size={15} /></button><button type="button" className="account-cancel" onClick={() => setAddressEditorOpen(false)}>Cancel</button></div>
@@ -644,7 +798,7 @@ export function AccountPortal({
         </div>
       )}
 
-      <div className="account-portal-disclaimer"><ShieldCheck size={14} /> Prototype mode: account details, addresses and orders are stored in this browser. Secure server authentication, authorization and database persistence are not implemented yet.</div>
+      <div className="account-portal-disclaimer"><ShieldCheck size={14} /> Customer accounts, login sessions, profiles and saved addresses use the backend and PostgreSQL. Orders, checkout and the admin preview are still local demonstrations until their microservices are connected.</div>
     </section>
   )
 }
