@@ -3,38 +3,36 @@
 SameedOps is a learning and portfolio project demonstrating an e-commerce storefront backed by independently deployable Node.js microservices.
 
 ## Architecture
-
 The project has three top-level parts: **Frontend**, **Backend** and **PostgreSQL**. The backend contains an API Gateway and six business services. See docs/architecture.md.
 
-## Current capabilities
-
-### Frontend
-- Responsive React + TypeScript storefront with search, categories, filters, sorting, cart and wishlist.
-- Customer registration/login, profiles and saved addresses use backend APIs and PostgreSQL.
-- Product catalogue loads from Product Service.
-- Checkout creates backend orders and order history is retrieved from PostgreSQL.
-
-### Backend
-- API Gateway with CORS, security headers, rate limiting and service routing.
-- User Service: bcrypt password hashing, PostgreSQL-backed HTTP-only sessions, profiles and addresses.
-- Product Service: seeded product catalogue, lookup, search and pagination.
-- Inventory Service: stock lookup and transactional reservations.
-- Order Service: authenticated checkout, server-side pricing and persistent order history.
-- Payment Service: demo payment attempts only; no real payments.
-- Notification Service: in-app notification persistence.
+## Features
+- Responsive React + TypeScript storefront with product catalogue, search, filters, cart and wishlist.
+- Customer registration/login, profile and saved addresses through User Service and PostgreSQL-backed sessions.
+- Product catalogue loaded from Product Service.
+- Authenticated checkout with server-side pricing and saved order history.
+- Inventory reservations and in-app order notifications.
+- Demo-only payment attempt records; no real payment processing.
 
 ## Local development
+### Backend option A — run the full backend with Docker Compose
+Copy backend/.env.example to backend/.env. Set POSTGRES_PASSWORD, SESSION_SECRET (at least 32 characters) and SERVICE_AUTH_TOKEN to private random values. Never commit backend/.env.
 
-Copy backend/.env.example to backend/.env. Set a private SESSION_SECRET (at least 32 characters) and a private SERVICE_AUTH_TOKEN.
-
+From backend/:
 ~~~bash
-cd backend
-docker compose up -d
+docker compose up --build -d
+docker compose ps
+~~~
+This starts PostgreSQL, the API Gateway and all six backend services in containers.
+
+### Backend option B — run services directly from Node.js
+Use this mode when you want to run the API processes in VS Code terminals. Stop any already running backend containers first.
+
+From backend/:
+~~~bash
+docker compose up -d postgres
 npm install
 ~~~
-
-Run each backend service in a separate terminal from backend/:
-
+Then open a separate terminal for each command, all from backend/:
 ~~~bash
 npm run dev:gateway
 npm run dev:user
@@ -45,24 +43,28 @@ npm run dev:inventory
 npm run dev:notification
 ~~~
 
-For the frontend, copy frontend/.env.example to frontend/.env.local, then run:
-
+### Frontend
+Copy frontend/.env.example to frontend/.env.local if you need a custom Gateway URL, then from frontend/:
 ~~~bash
-cd frontend
 npm install
 npm run dev
 ~~~
-
-Open http://localhost:5173. The frontend calls http://localhost:4000/api.
+Open http://localhost:5173. The frontend calls http://localhost:4000/api by default.
 
 ## Health checks
+- Gateway: http://localhost:4000/health
+- User: http://localhost:4001/health
+- Product: http://localhost:4002/health
+- Order: http://localhost:4003/health
+- Payment: http://localhost:4004/health
+- Inventory: http://localhost:4005/health
+- Notification: http://localhost:4006/health
 
-Gateway: http://localhost:4000/health. Microservices: ports 4001–4006 at /health.
+## Payment and notification boundaries
+Payment Service stores Cash on Delivery and demo online-payment attempt records only. It does not contact a provider or collect card, CVV, banking or UPI credentials. Notifications are in-app database records; SMTP/SMS delivery is not configured. The admin preview is not a production admin console.
 
-## Demo boundaries
-
-The payment service records Cash on Delivery and demo online-payment attempts only. No payment provider is contacted and no card, CVV, banking or UPI credentials are collected. Notifications are in-app database records; SMTP/SMS delivery is not configured. The admin preview is not a production admin console. Configure HTTPS, private deployment secrets, restricted internal networking and a reviewed payment provider before real commerce use.
+## Containers and Kubernetes
+See DEPLOYMENT.md for image build/push commands, the full Docker Compose stack, and Kubernetes templates. Replace registry/domain placeholders and create real secrets before deployment.
 
 ## CI
-
 GitHub Actions builds the frontend and all backend TypeScript workspaces.

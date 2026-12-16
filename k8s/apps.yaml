@@ -16,7 +16,7 @@ spec:
       containers:
         - name: api-gateway
           image: YOUR_DOCKERHUB_USERNAME/sameedops-api-gateway:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 4000
           envFrom:
@@ -74,7 +74,7 @@ spec:
       containers:
         - name: user-service
           image: YOUR_DOCKERHUB_USERNAME/sameedops-user-service:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 4001
           envFrom:
@@ -143,7 +143,7 @@ spec:
       containers:
         - name: product-service
           image: YOUR_DOCKERHUB_USERNAME/sameedops-product-service:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 4002
           envFrom:
@@ -207,7 +207,7 @@ spec:
       containers:
         - name: order-service
           image: YOUR_DOCKERHUB_USERNAME/sameedops-order-service:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 4003
           envFrom:
@@ -276,7 +276,7 @@ spec:
       containers:
         - name: payment-service
           image: YOUR_DOCKERHUB_USERNAME/sameedops-payment-service:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 4004
           envFrom:
@@ -345,7 +345,7 @@ spec:
       containers:
         - name: inventory-service
           image: YOUR_DOCKERHUB_USERNAME/sameedops-inventory-service:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 4005
           envFrom:
@@ -414,7 +414,7 @@ spec:
       containers:
         - name: notification-service
           image: YOUR_DOCKERHUB_USERNAME/sameedops-notification-service:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 4006
           envFrom:
@@ -483,7 +483,7 @@ spec:
       containers:
         - name: frontend
           image: YOUR_DOCKERHUB_USERNAME/sameedops-frontend:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - containerPort: 80
           envFrom:
