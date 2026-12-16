@@ -1,23 +1,163 @@
-name: sameedops-local
-
+name: sameedops
 services:
   postgres:
     image: postgres:16-alpine
     container_name: sameedops-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-sameedops}
-      POSTGRES_USER: ${POSTGRES_USER:-sameedops}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-local-dev-password}
-    ports:
-      - "127.0.0.1:5432:5432"
-    volumes:
-      - sameedops-postgres-data:/var/lib/postgresql/data
+      POSTGRES_DB: \${POSTGRES_DB:-sameedops}
+      POSTGRES_USER: \${POSTGRES_USER:-sameedops}
+      POSTGRES_PASSWORD: \${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [sameedops-postgres-data:/var/lib/postgresql/data]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-sameedops} -d ${POSTGRES_DB:-sameedops}"]
+      test: ["CMD-SHELL", "pg_isready -U \${POSTGRES_USER:-sameedops} -d \${POSTGRES_DB:-sameedops}"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+    networks: [sameedops]
 
+  user-service:
+    build: { context: ., dockerfile: Dockerfile.service, args: { SERVICE_DIR: user-service, SERVICE_WORKSPACE: user-service } }
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment: { USER_SERVICE_PORT: 4001, POSTGRES_HOST: postgres }
+    ports: ["127.0.0.1:4001:4001"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [sameedops]
+
+  product-service:
+    build: { context: ., dockerfile: Dockerfile.service, args: { SERVICE_DIR: product-service, SERVICE_WORKSPACE: product-service } }
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment: { PRODUCT_SERVICE_PORT: 4002, POSTGRES_HOST: postgres }
+    ports: ["127.0.0.1:4002:4002"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [sameedops]
+
+  payment-service:
+    build: { context: ., dockerfile: Dockerfile.service, args: { SERVICE_DIR: payment-service, SERVICE_WORKSPACE: payment-service } }
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment: { PAYMENT_SERVICE_PORT: 4004, POSTGRES_HOST: postgres }
+    ports: ["127.0.0.1:4004:4004"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [sameedops]
+
+  inventory-service:
+    build: { context: ., dockerfile: Dockerfile.service, args: { SERVICE_DIR: inventory-service, SERVICE_WORKSPACE: inventory-service } }
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment: { INVENTORY_SERVICE_PORT: 4005, POSTGRES_HOST: postgres }
+    ports: ["127.0.0.1:4005:4005"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4005/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [sameedops]
+
+  notification-service:
+    build: { context: ., dockerfile: Dockerfile.service, args: { SERVICE_DIR: notification-service, SERVICE_WORKSPACE: notification-service } }
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      NOTIFICATION_SERVICE_PORT: 4006
+      POSTGRES_HOST: postgres
+      USER_SERVICE_URL: http://user-service:4001
+    ports: ["127.0.0.1:4006:4006"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      user-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4006/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [sameedops]
+
+  order-service:
+    build: { context: ., dockerfile: Dockerfile.service, args: { SERVICE_DIR: order-service, SERVICE_WORKSPACE: order-service } }
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      ORDER_SERVICE_PORT: 4003
+      POSTGRES_HOST: postgres
+      USER_SERVICE_URL: http://user-service:4001
+      PRODUCT_SERVICE_URL: http://product-service:4002
+      PAYMENT_SERVICE_URL: http://payment-service:4004
+      INVENTORY_SERVICE_URL: http://inventory-service:4005
+      NOTIFICATION_SERVICE_URL: http://notification-service:4006
+    ports: ["127.0.0.1:4003:4003"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      user-service: { condition: service_healthy }
+      product-service: { condition: service_healthy }
+      payment-service: { condition: service_healthy }
+      inventory-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks: [sameedops]
+
+  api-gateway:
+    build: { context: ., dockerfile: Dockerfile.service, args: { SERVICE_DIR: api-gateway, SERVICE_WORKSPACE: api-gateway } }
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      GATEWAY_PORT: 4000
+      USER_SERVICE_URL: http://user-service:4001
+      PRODUCT_SERVICE_URL: http://product-service:4002
+      ORDER_SERVICE_URL: http://order-service:4003
+      PAYMENT_SERVICE_URL: http://payment-service:4004
+      INVENTORY_SERVICE_URL: http://inventory-service:4005
+      NOTIFICATION_SERVICE_URL: http://notification-service:4006
+    ports: ["127.0.0.1:4000:4000"]
+    depends_on:
+      user-service: { condition: service_healthy }
+      product-service: { condition: service_healthy }
+      order-service: { condition: service_healthy }
+      payment-service: { condition: service_healthy }
+      inventory-service: { condition: service_healthy }
+      notification-service: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks: [sameedops]
+
+networks:
+  sameedops:
 volumes:
   sameedops-postgres-data:

@@ -1,0 +1,17 @@
+FROM node:22-alpine AS build
+WORKDIR /app
+COPY package.json ./
+COPY services/ ./services/
+RUN npm install
+ARG SERVICE_DIR
+ARG SERVICE_WORKSPACE
+RUN npm run build --workspace @sameedops/${SERVICE_WORKSPACE}
+RUN npm prune --omit=dev
+
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+ARG SERVICE_DIR
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/services/${SERVICE_DIR}/dist ./dist
+CMD ["node", "dist/index.js"]

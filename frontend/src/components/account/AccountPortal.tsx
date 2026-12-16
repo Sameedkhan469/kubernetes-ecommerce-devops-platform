@@ -332,6 +332,8 @@ export function AccountPortal({
       setUser(customer)
       setUsers((current) => [...current.filter((item) => item.id !== customer.id), customer])
       await reloadAddresses()
+      const orderResult = await apiRequest<{ orders: DemoOrder[] }>('/orders').catch(() => ({ orders: [] }))
+      setOrders(orderResult.orders)
       setLoginForm({ email: '', password: '' })
       setPage(redirectToCheckout ? 'checkout' : 'dashboard')
       onToast('Login successful.')
