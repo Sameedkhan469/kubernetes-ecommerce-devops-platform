@@ -1,5 +1,3 @@
-# Build images using DEPLOYMENT.md, replace YOUR_DOCKERHUB_USERNAME, then apply this manifest.
-# All backend services are private ClusterIP services. Ingress exposes only the frontend and API Gateway.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -84,6 +82,11 @@ spec:
             - configMapRef:
                 name: sameedops-config
           env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sameedops-secrets
+                  key: postgres-password
             - name: SESSION_SECRET
               valueFrom:
                 secretKeyRef:
@@ -148,6 +151,11 @@ spec:
             - configMapRef:
                 name: sameedops-config
           env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sameedops-secrets
+                  key: postgres-password
           readinessProbe:
             httpGet:
               path: /health
@@ -207,6 +215,11 @@ spec:
             - configMapRef:
                 name: sameedops-config
           env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sameedops-secrets
+                  key: postgres-password
             - name: SERVICE_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -271,6 +284,11 @@ spec:
             - configMapRef:
                 name: sameedops-config
           env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sameedops-secrets
+                  key: postgres-password
             - name: SERVICE_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -335,6 +353,11 @@ spec:
             - configMapRef:
                 name: sameedops-config
           env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sameedops-secrets
+                  key: postgres-password
             - name: SERVICE_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -399,6 +422,11 @@ spec:
             - configMapRef:
                 name: sameedops-config
           env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: sameedops-secrets
+                  key: postgres-password
             - name: SERVICE_AUTH_TOKEN
               valueFrom:
                 secretKeyRef:
