@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: api-gateway
-          image: YOUR_DOCKERHUB_USERNAME/sameedops-api-gateway:latest
+          image: sameedkhan469/sameedops-api-gateway:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4000
@@ -73,7 +73,7 @@ spec:
     spec:
       containers:
         - name: user-service
-          image: YOUR_DOCKERHUB_USERNAME/sameedops-user-service:latest
+          image: sameedkhan469/sameedops-user-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4001
@@ -142,7 +142,7 @@ spec:
     spec:
       containers:
         - name: product-service
-          image: YOUR_DOCKERHUB_USERNAME/sameedops-product-service:latest
+          image: sameedkhan469/sameedops-product-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4002
@@ -206,7 +206,7 @@ spec:
     spec:
       containers:
         - name: order-service
-          image: YOUR_DOCKERHUB_USERNAME/sameedops-order-service:latest
+          image: sameedkhan469/sameedops-order-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4003
@@ -275,7 +275,7 @@ spec:
     spec:
       containers:
         - name: payment-service
-          image: YOUR_DOCKERHUB_USERNAME/sameedops-payment-service:latest
+          image: sameedkhan469/sameedops-payment-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4004
@@ -344,7 +344,7 @@ spec:
     spec:
       containers:
         - name: inventory-service
-          image: YOUR_DOCKERHUB_USERNAME/sameedops-inventory-service:latest
+          image: sameedkhan469/sameedops-inventory-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4005
@@ -413,7 +413,7 @@ spec:
     spec:
       containers:
         - name: notification-service
-          image: YOUR_DOCKERHUB_USERNAME/sameedops-notification-service:latest
+          image: sameedkhan469/sameedops-notification-service:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 4006
@@ -482,7 +482,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: YOUR_DOCKERHUB_USERNAME/sameedops-frontend:latest
+          image: sameedkhan469/sameedops-frontend:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 80
