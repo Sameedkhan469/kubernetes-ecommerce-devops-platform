@@ -82,7 +82,6 @@ type Props = {
   onToast: (message: string) => void
 }
 
-const ORDERS_KEY = 'sameedops-demo-orders'
 const API_BASE = (import.meta.env.VITE_API_GATEWAY_URL || 'http://localhost:4000').replace(/\/$/, '') + '/api'
 
 type ApiUser = {
@@ -152,15 +151,6 @@ function addressFromApi(value: ApiAddress): Address {
   }
 }
 
-function readStorage<T>(key: string, fallback: T): T {
-  try {
-    const value = window.localStorage.getItem(key)
-    return value ? (JSON.parse(value) as T) : fallback
-  } catch {
-    return fallback
-  }
-}
-
 function formatPrice(value: number) {
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -202,7 +192,7 @@ export function AccountPortal({
   const [user, setUser] = useState<Customer | null>(null)
   const [page, setPage] = useState<AccountPage>(initialPage)
   const [addresses, setAddresses] = useState<Address[]>([])
-  const [orders, setOrders] = useState<DemoOrder[]>(() => readStorage(ORDERS_KEY, []))
+  const [orders, setOrders] = useState<DemoOrder[]>([])
   const [sessionReady, setSessionReady] = useState(false)
   const [redirectToCheckout, setRedirectToCheckout] = useState(initialPage === 'checkout')
   const [message, setMessage] = useState('')
@@ -218,8 +208,6 @@ export function AccountPortal({
   const [confirmedOrder, setConfirmedOrder] = useState<DemoOrder | null>(null)
   const [adminTab, setAdminTab] = useState<'overview' | 'orders' | 'products' | 'customers'>('overview')
 
-  useEffect(() => window.localStorage.setItem(ORDERS_KEY, JSON.stringify(orders)), [orders])
-
   useEffect(() => {
     let active = true
 
@@ -228,12 +216,14 @@ export function AccountPortal({
         const result = await apiRequest<{ user: ApiUser }>('/users/me')
         const restoredUser = customerFromApi(result.user)
         const addressResult = await apiRequest<{ addresses: ApiAddress[] }>('/users/addresses')
+        const orderResult = await apiRequest<{ orders: DemoOrder[] }>('/orders').catch(() => ({ orders: [] }))
         if (!active) return
 
         setUser(restoredUser)
         setUsers([restoredUser])
         setProfileForm({ name: restoredUser.name, phone: restoredUser.phone })
         setAddresses(addressResult.addresses.map(addressFromApi))
+        setOrders(orderResult.orders)
         if (initialPage === 'login') setPage('dashboard')
       } catch {
         if (active) {
@@ -358,6 +348,7 @@ export function AccountPortal({
     }
     setUser(null)
     setAddresses([])
+    setOrders([])
     setUsers([])
     setPage('login')
     setRedirectToCheckout(false)
@@ -483,7 +474,7 @@ export function AccountPortal({
     }
   }
 
-  function placeDemoOrder(event: React.FormEvent<HTMLFormElement>) {
+  async function placeDemoOrder(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setMessage('')
     if (!user) {
@@ -500,37 +491,25 @@ export function AccountPortal({
       setPage('addresses')
       return
     }
-
-    const order: DemoOrder = {
-      id: 'SOPS-' + Date.now().toString().slice(-8),
-      createdAt: new Date().toISOString(),
-      status: 'Placed',
-      paymentMethod,
-      paymentStatus: paymentMethod === 'Cash on Delivery'
-        ? 'Due on delivery'
-        : 'Pending — demo payment not processed',
-      deliveryMethod: deliveryMethod === 'standard'
-        ? 'Standard delivery'
-        : deliveryMethod === 'express'
-          ? 'Express delivery'
-          : 'Next-day delivery',
-      address: activeAddress,
-      lines: cartItems.map((item) => ({
-        id: item.id,
-        name: item.name,
-        image: item.image,
-        price: item.price,
-        quantity: item.quantity,
-      })),
-      subtotal: cartSubtotal,
-      shipping,
-      total: estimatedTotal,
+    try {
+      const result = await apiRequest<{ order: DemoOrder }>('/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          addressId: activeAddress.id,
+          deliveryMethod,
+          paymentMethod,
+          items: cartItems.map((item) => ({ productId: item.id, quantity: item.quantity })),
+        }),
+      })
+      const order = result.order
+      setOrders((current) => [order, ...current.filter((item) => item.id !== order.id)])
+      setConfirmedOrder(order)
+      onClearCart()
+      setPage('confirmation')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not place your order.')
     }
-    setOrders((current) => [order, ...current])
-    setConfirmedOrder(order)
-    onClearCart()
-    setPage('confirmation')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   function continueToCheckout() {
@@ -706,7 +685,7 @@ export function AccountPortal({
 
             {page === 'orders' && (
               <>
-                <div className="account-page-heading"><div><span className="section-kicker">YOUR PURCHASE HISTORY</span><h1>My orders</h1><p>View the demo orders placed from this browser.</p></div><span className="account-member-chip">{orders.length} order(s)</span></div>
+                <div className="account-page-heading"><div><span className="section-kicker">YOUR PURCHASE HISTORY</span><h1>My orders</h1><p>Orders placed through your SameedOps account are shown here.</p></div><span className="account-member-chip">{orders.length} order(s)</span></div>
                 <div className="account-panel">
                   {orders.length ? orders.map((order) => <article className="order-card" key={order.id}>
                     <div className="order-card-top"><div><span className="section-kicker">ORDER REFERENCE</span><h2>{order.id}</h2><small>Placed {formatDate(order.createdAt)}</small></div><span className="order-status">{order.status}</span></div>
@@ -787,7 +766,7 @@ export function AccountPortal({
                 <span className="confirmation-icon"><Check size={32} /></span>
                 <span className="section-kicker">ORDER REQUEST RECORDED</span>
                 <h1>Thank you, {user?.name.split(' ')[0] ?? confirmedOrder.address.fullName.split(' ')[0]}.</h1>
-                <p>Your demo order has been saved locally. This is not a live purchase and no payment has been processed.</p>
+                <p>Your order has been recorded by the Order Service. This project uses demo payment records only; no payment was processed.</p>
                 <div className="confirmation-reference"><span>ORDER REFERENCE</span><strong>{confirmedOrder.id}</strong><small>Placed on {formatDate(confirmedOrder.createdAt)}</small></div>
                 <div className="confirmation-detail-grid"><div><span>Order status</span><strong>{confirmedOrder.status}</strong></div><div><span>Payment status</span><strong>{confirmedOrder.paymentStatus}</strong></div><div><span>Delivery method</span><strong>{confirmedOrder.deliveryMethod}</strong></div><div><span>Order total</span><strong>{formatPrice(confirmedOrder.total)}</strong></div></div>
                 <div className="confirmation-address"><MapPin size={17} /><div><strong>Delivery address</strong><p>{confirmedOrder.address.fullName}<br />{confirmedOrder.address.line1}, {confirmedOrder.address.city}, {confirmedOrder.address.state} {confirmedOrder.address.postalCode}<br />{confirmedOrder.address.phone}</p></div></div>
@@ -798,7 +777,7 @@ export function AccountPortal({
         </div>
       )}
 
-      <div className="account-portal-disclaimer"><ShieldCheck size={14} /> Customer accounts, login sessions, profiles and saved addresses use the backend and PostgreSQL. Orders, checkout and the admin preview are still local demonstrations until their microservices are connected.</div>
+      <div className="account-portal-disclaimer"><ShieldCheck size={14} /> Customer accounts, login sessions, profiles, saved addresses and order history use backend services and PostgreSQL. Payment is a demo-only record; the admin preview remains local and is not a production admin console.</div>
     </section>
   )
 }

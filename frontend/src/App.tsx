@@ -24,7 +24,7 @@ type Product = {
 const photo = (id: string, width = 900) =>
   'https://images.unsplash.com/' + id + '?auto=format&fit=crop&w=' + width + '&q=85'
 
-const products: Product[] = [
+const initialProducts: Product[] = [
   { id: 'p01', name: 'Nova X15 Pro Smartphone', category: 'Smartphones', brand: 'Nova', price: 72999, oldPrice: 82999, rating: 4.8, reviews: 1248, badge: 'BESTSELLER', image: photo('photo-1511707171634-5f897ff02aa9'), description: 'A brilliant AMOLED display, pro-grade camera system and all-day battery in a refined flagship design.' },
   { id: 'p02', name: 'VertexBook Pro 16', category: 'Laptops', brand: 'Vertex', price: 124999, oldPrice: 139999, rating: 4.9, reviews: 862, badge: 'TOP RATED', image: photo('photo-1496181133206-80ce9b88a853'), description: 'A powerful, lightweight laptop built for creative work, development and everyday productivity.' },
   { id: 'p03', name: 'Sonara ANC 700 Headphones', category: 'Audio', brand: 'Sonara', price: 22999, oldPrice: 27999, rating: 4.7, reviews: 2140, badge: 'SALE', image: photo('photo-1505740420928-5e560c06d30e'), description: 'Immersive wireless sound with adaptive noise cancellation and soft all-day comfort.' },
@@ -53,7 +53,10 @@ const categories = [
 const money = (n: number) =>
   new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
 
+const API_BASE = (import.meta.env.VITE_API_GATEWAY_URL || 'http://localhost:4000').replace(/\/$/, '') + '/api'
+
 function App() {
+  const [products, setProducts] = useState<Product[]>(initialProducts)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
   const [sort, setSort] = useState('featured')
@@ -87,6 +90,22 @@ function App() {
   const [selected, setSelected] = useState<Product | null>(null)
   const [selectedQty, setSelectedQty] = useState(1)
   const [toast, setToast] = useState('')
+
+  useEffect(() => {
+    let active = true
+    async function loadProducts() {
+      try {
+        const response = await fetch(API_BASE + '/products')
+        if (!response.ok) throw new Error('Product Service returned HTTP ' + response.status)
+        const data = await response.json() as { products?: Product[] }
+        if (active && Array.isArray(data.products)) setProducts(data.products)
+      } catch (error) {
+        console.error('[storefront] using the bundled catalogue fallback:', error)
+      }
+    }
+    void loadProducts()
+    return () => { active = false }
+  }, [])
 
   const cartItems = useMemo(
     () => products.filter((p) => cart[p.id]).map((p) => ({ ...p, quantity: cart[p.id] })),
