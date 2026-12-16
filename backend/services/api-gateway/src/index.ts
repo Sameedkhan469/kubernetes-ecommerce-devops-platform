@@ -16,6 +16,11 @@ const app = express()
 const port = Number(process.env.GATEWAY_PORT || process.env.PORT || 4000)
 const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173'
 
+if (process.env.NODE_ENV === 'production') {
+  // The Gateway sits behind the cluster Ingress; trust its forwarded HTTPS and client headers.
+  app.set('trust proxy', 1)
+}
+
 app.disable('x-powered-by')
 app.use(helmet())
 app.use(cors({ origin: corsOrigin.split(',').map((value) => value.trim()), credentials: true }))
@@ -97,6 +102,7 @@ for (const route of serviceRoutes) {
     createProxyMiddleware({
       target: route.target,
       changeOrigin: true,
+      xfwd: true,
       pathRewrite: (_path, req) => {
         const originalUrl = (req as Request).originalUrl || req.url || ''
         return route.rewritePrefix + originalUrl.slice(route.prefix.length)
