@@ -1,3 +1,9 @@
+import path from 'node:path'
+import dotenv from 'dotenv'
+
+// Workspace commands run from this service directory; the shared local env file is two levels up.
+dotenv.config({ path: path.resolve(process.cwd(), '../../.env') })
+
 import cors from 'cors'
 import express, { Request, Response } from 'express'
 import rateLimit from 'express-rate-limit'

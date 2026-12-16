@@ -9,7 +9,9 @@
   "scripts": {
     "dev:gateway": "npm run dev --workspace @sameedops/api-gateway",
     "build:gateway": "npm run build --workspace @sameedops/api-gateway",
-    "build": "npm run build:gateway"
+    "dev:user": "npm run dev --workspace @sameedops/user-service",
+    "build:user": "npm run build --workspace @sameedops/user-service",
+    "build": "npm run build:gateway && npm run build:user"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
