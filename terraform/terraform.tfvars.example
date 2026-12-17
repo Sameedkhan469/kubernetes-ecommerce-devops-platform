@@ -1,0 +1,16 @@
+# Copy this file to terraform.tfvars and replace the example IP.
+# Git ignores terraform.tfvars so your local access restriction is not committed.
+aws_region        = "ap-south-1"
+cluster_name      = "sameedops-eks"
+kubernetes_version = "1.36"
+
+# Replace with the public IPv4 address of the computer running Terraform.
+# Example: if your public IP is 198.51.100.25, use ["198.51.100.25/32"].
+# Do not use 0.0.0.0/0.
+cluster_endpoint_public_access_cidrs = ["203.0.113.10/32"]
+
+node_instance_types = ["t3.medium"]
+node_desired_size   = 1
+node_min_size       = 1
+node_max_size       = 1
+node_disk_size      = 20
