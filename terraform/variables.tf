@@ -23,7 +23,7 @@ variable "vpc_cidr" {
 }
 
 variable "cluster_endpoint_public_access_cidrs" {
-  description = "Your current public IPv4 address in CIDR notation, for example ["198.51.100.25/32"]. Do not use 0.0.0.0/0."
+  description = "Your current public IPv4 address in CIDR notation, for example 198.51.100.25/32. Do not use 0.0.0.0/0."
   type        = list(string)
 
   validation {
